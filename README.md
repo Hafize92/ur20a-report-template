@@ -46,5 +46,5 @@ remains the shared version for multiple users.
 
 ## Version
 
-`Hafize | Version 1.0.9` is visible in the template interface only and is excluded
+`Hafize | Version 1.0.10` is visible in the template interface only and is excluded
 from the printed PDF.

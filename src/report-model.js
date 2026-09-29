@@ -2,7 +2,7 @@
 const APP_META = Object.freeze({
   appName: "IWK Report Template",
   documentName: "Laporan Kejuruteraan Sistem Pembetungan",
-  credit: "Hafize | Version 1.0.9",
+  credit: "Hafize | Version 1.0.10",
   storageKey: "swa-c-report-template-draft-v1",
   historyKey: "swa-c-report-template-history-v1",
   projectLibraryKey: "ur20a-report-template-project-library-v1",
@@ -435,6 +435,11 @@ function normalisePeRows(rows, defaults) {
   });
 }
 
+function peQuantityDivisor(unit) {
+  const normalisedUnit = text(unit).toLowerCase().replace(/\s+/g, "");
+  return normalisedUnit.startsWith("100m2") ? 100 : 1;
+}
+
 function normaliseRecord(value) {
   const defaults = createBlankRecord();
   const incoming = plainObject(value);
@@ -539,8 +544,11 @@ function summarisePe(value) {
       .map((row) => {
         const quantity = numeric(row.quantity);
         const rate = numeric(row.rate);
-        const subtotal = quantity !== null && rate !== null ? quantity * rate : null;
-        return { ...row, subtotal };
+        const quantityDivisor = peQuantityDivisor(row.unit);
+        const rawSubtotal =
+          quantity !== null && rate !== null ? (quantity / quantityDivisor) * rate : null;
+        const subtotal = rawSubtotal !== null ? Math.ceil(rawSubtotal) : null;
+        return { ...row, quantityDivisor, rawSubtotal, subtotal };
       })
       .filter(
         (row) =>

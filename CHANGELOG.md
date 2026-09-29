@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.10 - 2026-09-29
+
+- Updated PE calculation for categories stated per `100m2 gross area` so users enter the full gross area in m2, for example `532`, and the app calculates `quantity / 100 x PE rate`.
+- Rounded PE subtotals and totals up to whole-number PE values for the report table and downstream preliminary calculations.
+- Clarified the PE input label and note for quantity / full gross area entry.
+
 ## 1.0.9 - 2026-06-17
 
 - Loaded PE premises dropdown values from `MSIG Vol 1 Planning Principle and Tools.pdf`, Table 3-1: PE for Various Premises/Establishments.

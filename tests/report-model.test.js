@@ -37,7 +37,7 @@ test("a blank template retains formal UR20A report defaults", () => {
   assert.equal(record.contentsSections.find((section) => section.id === "6.0").enabled, "yes");
   assert.equal(record.hydraulic.formulaId, "");
   assert.equal(APP_META.appName, "IWK Report Template");
-  assert.equal(APP_META.credit, "Hafize | Version 1.0.9");
+  assert.equal(APP_META.credit, "Hafize | Version 1.0.10");
   assert.equal(APP_META.authKey, "ur20a-report-template-auth-v1");
   assert.equal(record.peRows[0].premisesId, "");
   assert.equal(record.peRows[0].unit, "");
@@ -138,7 +138,7 @@ test("existing PE is calculated but only included in total when selected", () =>
   assert.equal(included.total, 30);
 });
 
-test("PE subtotal is always calculated from quantity and selected MSIG rate", () => {
+test("PE subtotal is calculated from selected MSIG rate and rounded up", () => {
   const record = createBlankRecord();
   record.peRows = [
     { premisesId: "school-day-student", quantity: "12", rate: "9" }
@@ -146,7 +146,25 @@ test("PE subtotal is always calculated from quantity and selected MSIG rate", ()
 
   const result = summarisePe(record);
   assert.equal(result.rows[0].rate, "0.2");
-  assert.ok(Math.abs(result.rows[0].subtotal - 2.4) < 0.000001);
+  assert.ok(Math.abs(result.rows[0].rawSubtotal - 2.4) < 0.000001);
+  assert.equal(result.rows[0].subtotal, 3);
+  assert.equal(result.total, 3);
+});
+
+test("PE quantity for 100m2 gross area categories uses full area before rounding", () => {
+  const record = createBlankRecord();
+  record.peRows = [
+    { premisesId: "others-100m2", quantity: "532" }
+  ];
+
+  const result = summarisePe(record);
+  assert.equal(result.rows[0].rate, "3");
+  assert.equal(result.rows[0].unit, "100m2 gross area");
+  assert.equal(result.rows[0].quantityDivisor, 100);
+  assert.ok(Math.abs(result.rows[0].rawSubtotal - 15.96) < 0.000001);
+  assert.equal(result.rows[0].subtotal, 16);
+  assert.equal(result.subtotal, 16);
+  assert.equal(result.total, 16);
 });
 
 test("preliminary design is calculated automatically from total PE and the fixed exponent", () => {
@@ -246,7 +264,7 @@ test("template credit is labelled screen-only and suppressed in print styling", 
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   const printCss = css.slice(css.indexOf("@media print"));
 
-  assert.match(html, /Hafize \| Version 1\.0\.9/);
+  assert.match(html, /Hafize \| Version 1\.0\.10/);
   assert.match(html, /template-credit screen-only/);
   assert.equal(
     html.includes("is visible in the template interface only and will not be printed in the PDF"),
@@ -266,11 +284,11 @@ test("print layout protects headings and paragraphs from orphaned page breaks", 
 
 test("browser scripts remain compatible with static web hosting under a nested route", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.9"></script>');
-  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.9"></script>');
+  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.10"></script>');
+  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.10"></script>');
 
   assert.equal(html.includes('type="module"'), false);
-  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.9">/);
+  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.10">/);
   assert.ok(modelPosition >= 0);
   assert.ok(appPosition > modelPosition);
 });
@@ -278,6 +296,9 @@ test("browser scripts remain compatible with static web hosting under a nested r
 test("changelog records the current MSIG PE update and retained password gate", async () => {
   const changelog = await readFile(new URL("../CHANGELOG.md", import.meta.url), "utf8");
 
+  assert.match(changelog, /## 1\.0\.10 - 2026-09-29/);
+  assert.match(changelog, /full gross area in m2/);
+  assert.match(changelog, /Rounded PE subtotals and totals up/);
   assert.match(changelog, /## 1\.0\.9 - 2026-06-17/);
   assert.match(changelog, /MSIG Vol 1 Planning Principle and Tools\.pdf/);
   assert.match(changelog, /Table 3-1: PE for Various Premises\/Establishments/);
@@ -374,6 +395,8 @@ test("revised form provides project-copy storage and hydraulic controls", async 
   assert.match(html, /data-simple-field="existingPeEnabled"/);
   assert.match(html, /data-simple-field="includeExistingPeInTotal"/);
   assert.match(html, /id="existingPeFields"/);
+  assert.match(html, /Qty \/ Area/);
+  assert.match(html, /full gross area in m2/);
   assert.equal(html.includes('id="exportWord"'), false);
   assert.equal(html.includes("Manual subtotal"), false);
   assert.equal(html.includes("MSIG unit"), false);
@@ -416,6 +439,7 @@ test("revised form provides project-copy storage and hydraulic controls", async 
   assert.match(app, /installPasswordGate/);
   assert.match(app, /sessionStorage\.setItem\(APP_META\.authKey, "unlocked"\)/);
   assert.match(app, /PE_PREMISES_OPTIONS/);
+  assert.match(app, /Kuantiti \/ Keluasan/);
   assert.match(app, /Select MSIG premise/);
   assert.match(app, /peRateLabel/);
   assert.match(app, /existingPeEnabled/);

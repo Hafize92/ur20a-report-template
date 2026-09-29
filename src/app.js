@@ -845,7 +845,12 @@ function renderPe(body, config) {
   const section = createConfiguredSection(config, "4.0", "PENGIRAAN PENDUDUK SETARA (PE)");
   section.append(node("p", "", STANDARD_PE_BASIS));
   section.append(node("p", "pe-table-title", "PE Cadangan Projek"));
-  const proposedTable = reportTable(["Jenis Premis", "Kuantiti", "PE / Unit", "Sub Jumlah PE"]);
+  const proposedTable = reportTable([
+    "Jenis Premis",
+    "Kuantiti / Keluasan",
+    "PE / Unit",
+    "Sub Jumlah PE"
+  ]);
   appendPeRows(
     proposedTable,
     summary.rows,
@@ -857,7 +862,12 @@ function renderPe(body, config) {
 
   if (summary.existingPeEnabled) {
     section.append(node("p", "pe-table-title", "PE Sedia Ada"));
-    const existingTable = reportTable(["Jenis Premis", "Kuantiti", "PE / Unit", "Sub Jumlah PE"]);
+    const existingTable = reportTable([
+      "Jenis Premis",
+      "Kuantiti / Keluasan",
+      "PE / Unit",
+      "Sub Jumlah PE"
+    ]);
     appendPeRows(
       existingTable,
       summary.existingRows,

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#123f49">
     <title>IWK Report Template | Printable A4 Report Builder</title>
-    <link rel="stylesheet" href="./src/styles.css?v=1.0.9">
+    <link rel="stylesheet" href="./src/styles.css?v=1.0.10">
   </head>
   <body class="auth-locked">
     <section id="passwordGate" class="password-gate screen-only" aria-label="App password">
@@ -28,7 +28,7 @@
           <p class="kicker">Shared web report application</p>
           <h1>IWK <span>Report Template</span></h1>
         </div>
-        <p class="template-credit screen-only">Hafize | Version 1.0.9</p>
+        <p class="template-credit screen-only">Hafize | Version 1.0.10</p>
       </div>
       <div class="header-summary">
         <p>
@@ -276,6 +276,8 @@
               The PE basis statement is generated automatically using Table 3-1 of
               MSIG Volume 1 Planning Principle &amp; Tools, 1st Edition Januari 2025.
               Select the premises category; PE/unit is inserted automatically in the report.
+              For categories stated per 100m2 gross area, enter the full gross area in m2
+              (example: 532), not 5.32.
             </p>
             <h3 class="editor-subtitle">PE cadangan projek</h3>
             <div class="table-scroller">
@@ -283,7 +285,7 @@
                 <thead>
                   <tr>
                     <th>Premises</th>
-                    <th>Qty</th>
+                    <th>Qty / Area</th>
                     <th>PE/unit</th>
                     <th></th>
                   </tr>
@@ -306,7 +308,7 @@
                   <thead>
                     <tr>
                       <th>Premises</th>
-                      <th>Qty</th>
+                      <th>Qty / Area</th>
                       <th>PE/unit</th>
                       <th></th>
                     </tr>
@@ -390,7 +392,7 @@
       </section>
     </main>
 
-    <script src="./src/report-model.js?v=1.0.9"></script>
-    <script src="./src/app.js?v=1.0.9"></script>
+    <script src="./src/report-model.js?v=1.0.10"></script>
+    <script src="./src/app.js?v=1.0.10"></script>
   </body>
 </html>

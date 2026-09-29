@@ -37,7 +37,7 @@ test("a blank template retains formal UR20A report defaults", () => {
   assert.equal(record.contentsSections.find((section) => section.id === "6.0").enabled, "yes");
   assert.equal(record.hydraulic.formulaId, "");
   assert.equal(APP_META.appName, "IWK Report Template");
-  assert.equal(APP_META.credit, "Hafize | Version 1.0.10");
+  assert.equal(APP_META.credit, "Hafize | Version 1.0.11");
   assert.equal(APP_META.authKey, "ur20a-report-template-auth-v1");
   assert.equal(record.peRows[0].premisesId, "");
   assert.equal(record.peRows[0].unit, "");
@@ -264,7 +264,7 @@ test("template credit is labelled screen-only and suppressed in print styling", 
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   const printCss = css.slice(css.indexOf("@media print"));
 
-  assert.match(html, /Hafize \| Version 1\.0\.10/);
+  assert.match(html, /Hafize \| Version 1\.0\.11/);
   assert.match(html, /template-credit screen-only/);
   assert.equal(
     html.includes("is visible in the template interface only and will not be printed in the PDF"),
@@ -284,11 +284,11 @@ test("print layout protects headings and paragraphs from orphaned page breaks", 
 
 test("browser scripts remain compatible with static web hosting under a nested route", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.10"></script>');
-  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.10"></script>');
+  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.11"></script>');
+  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.11"></script>');
 
   assert.equal(html.includes('type="module"'), false);
-  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.10">/);
+  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.11">/);
   assert.ok(modelPosition >= 0);
   assert.ok(appPosition > modelPosition);
 });
@@ -296,6 +296,9 @@ test("browser scripts remain compatible with static web hosting under a nested r
 test("changelog records the current MSIG PE update and retained password gate", async () => {
   const changelog = await readFile(new URL("../CHANGELOG.md", import.meta.url), "utf8");
 
+  assert.match(changelog, /## 1\.0\.11 - 2026-09-29/);
+  assert.match(changelog, /New project copy name - ddmmyy - Report code/);
+  assert.match(changelog, /Save as PDF suggested names/);
   assert.match(changelog, /## 1\.0\.10 - 2026-09-29/);
   assert.match(changelog, /full gross area in m2/);
   assert.match(changelog, /Rounded PE subtotals and totals up/);
@@ -435,6 +438,9 @@ test("revised form provides project-copy storage and hydraulic controls", async 
   assert.match(app, /Start a blank IWK working draft/);
   assert.match(app, /valid IWK template record/);
   assert.match(app, /projectCopyNameWithReportCode/);
+  assert.match(app, /function compactDateStamp/);
+  assert.match(app, /function stripExportNameSuffix/);
+  assert.match(app, /\[base, compactDateStamp\(\), reportCode\]\.filter\(Boolean\)\.join\(" - "\)/);
   assert.match(app, /APP_PASSWORD = "pendksi1"/);
   assert.match(app, /installPasswordGate/);
   assert.match(app, /sessionStorage\.setItem\(APP_META\.authKey, "unlocked"\)/);
@@ -481,6 +487,7 @@ test("revised form provides project-copy storage and hydraulic controls", async 
   assert.match(app, /node\("strong", "", client\)/);
   assert.match(app, /link\.download = `\$\{projectCopyFileStem\(\)\}\.json`/);
   assert.match(app, /document\.title = projectCopyFileStem\(\)/);
+  assert.match(app, /window\.print\(\)/);
   assert.match(css, /\.appendix-line\s*\{[\s\S]*?grid-template-columns:\s*30mm 1fr/);
   assert.match(css, /\.formula-equation\s*\{[\s\S]*?justify-content:\s*center/);
   assert.match(css, /\.math-fraction\s*\{[\s\S]*?flex-direction:\s*column/);

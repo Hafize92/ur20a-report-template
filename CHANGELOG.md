@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.11 - 2026-09-29
+
+- Changed exported JSON record filenames and Save as PDF suggested names to use `New project copy name - ddmmyy - Report code`.
+- Prevented repeated date/report-code suffixes when exporting again from an already dated project copy name.
+
 ## 1.0.10 - 2026-09-29
 
 - Updated PE calculation for categories stated per `100m2 gross area` so users enter the full gross area in m2, for example `532`, and the app calculates `quantity / 100 x PE rate`.

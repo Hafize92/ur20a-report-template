@@ -227,22 +227,40 @@ function stripReportCodeSuffix(value) {
   }, value.trim());
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function stripExportNameSuffix(value) {
+  return REPORT_CODE_OPTIONS.reduce((base, code) => {
+    const suffixPattern = new RegExp(`\\s+-\\s+\\d{6}\\s+-\\s+${escapeRegExp(code)}$`, "i");
+    return base.match(suffixPattern) ? base.replace(suffixPattern, "").trim() : base;
+  }, stripReportCodeSuffix(value));
+}
+
 function projectCopyNameWithReportCode(value) {
   const base = stripReportCodeSuffix(value || "");
   const reportCode = record.cover.reportCode.trim();
   return base && reportCode ? `${base} - ${reportCode}` : base;
 }
 
+function compactDateStamp(date = new Date()) {
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = String(date.getFullYear()).slice(-2);
+  return `${day}${month}${year}`;
+}
+
 function projectCopyFileStem() {
   const project = activeProject();
-  return safeFileStem(
-    projectCopyNameWithReportCode(
-      projectCopyName.value.trim() ||
-        (project ? project.name : "") ||
-        record.cover.projectTitle.trim() ||
-        "record"
-    )
+  const base = stripExportNameSuffix(
+    projectCopyName.value.trim() ||
+      (project ? project.name : "") ||
+      record.cover.projectTitle.trim() ||
+      "record"
   );
+  const reportCode = record.cover.reportCode.trim();
+  return safeFileStem([base, compactDateStamp(), reportCode].filter(Boolean).join(" - "));
 }
 
 function renderProjectLibrary() {

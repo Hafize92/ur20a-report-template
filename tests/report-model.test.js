@@ -12,6 +12,8 @@ const {
   REPORT_CODE_OPTIONS,
   calculatePreliminaryDesign,
   createBlankRecord,
+  createPeTable,
+  peTableTitle,
   figureLabel,
   isAppealSubmission,
   proposalSectionTitle,
@@ -86,7 +88,7 @@ test("a blank template retains formal UR20A report defaults", () => {
   assert.equal(record.contentsSections.find((section) => section.id === "6.0").enabled, "yes");
   assert.equal(record.hydraulic.formulaId, "");
   assert.equal(APP_META.appName, "IWK Report Template");
-  assert.equal(APP_META.credit, "Hafize | Version 1.0.24");
+  assert.equal(APP_META.credit, "Hafize | Version 1.0.28");
   assert.equal(APP_META.authKey, "ur20a-report-template-auth-v1");
   assert.equal(record.peRows[0].premisesId, "");
   assert.equal(record.peRows[0].unit, "");
@@ -162,7 +164,7 @@ test("contents sections are renumbered automatically after exclusions", () => {
   assert.equal(record.contentsSections.find((section) => section.id === "custom-a").number, "9.0");
 });
 
-test("PE summary combines automatic line products with a rounding adjustment", () => {
+test("PE summary ignores legacy manual adjustments", () => {
   const record = createBlankRecord();
   record.peRows = [
     { premisesId: "school-day-student", quantity: "360" }
@@ -173,7 +175,58 @@ test("PE summary combines automatic line products with a rounding adjustment", (
   assert.equal(result.rows[0].subtotal, 72);
   assert.equal(result.rows[0].premises, "Schools / Educational Institutions - Day School / Institutions");
   assert.equal(result.rows[0].unit, "student");
-  assert.equal(result.total, 80);
+  assert.equal(result.total, 72);
+  assert.equal("peAdjustment" in normaliseRecord(record), false);
+});
+
+test("multiple PE tables retain descriptions and independent preliminary calculations", () => {
+  const record = createBlankRecord();
+  record.peTableName = "Zone A";
+  record.peTableDescription = "Penerangan Zone A";
+  record.peRows = [{ premisesId: "school-day-student", quantity: "100", remarks: "Bilik Darjah" }];
+  const zoneB = createPeTable();
+  zoneB.peTableName = "Zone B";
+  zoneB.peTableDescription = "Penerangan Zone B";
+  zoneB.peRows = [{ premisesId: "others-100m2", quantity: "532" }];
+  zoneB.existingPeEnabled = "yes";
+  zoneB.existingPeRows = [{ premisesId: "school-day-student", quantity: "50" }];
+  zoneB.includeExistingPeInTotal = "yes";
+  zoneB.peAdjustment = "4";
+  record.additionalPeTables.push(zoneB);
+  const summary = summarisePe(record);
+  assert.deepEqual(summary.tables.map((table) => table.total), [20, 26]);
+  assert.equal(calculatePreliminaryDesign(record, 0).pe, 20);
+  assert.equal(calculatePreliminaryDesign(record, 1).pe, 26);
+  assert.ok(Math.abs(calculatePreliminaryDesign(record, 1).adwfLps - 26 * 150 / 86400) < 0.000001);
+  assert.equal(summarisePe(record).total, 20);
+  record.additionalPeTables[0].includeExistingPeInTotal = "no";
+  assert.equal(summarisePe(record).tables[1].total, 16);
+  const restored = normaliseRecord(JSON.parse(JSON.stringify(record)));
+  assert.equal(restored.peRows[0].remarks, "Bilik Darjah");
+  assert.equal(restored.additionalPeTables[0].peTableName, "Zone B");
+  assert.equal("peAdjustment" in restored.additionalPeTables[0], false);
+  assert.equal(restored.peTableDescription, "Penerangan Zone A");
+  assert.equal(restored.additionalPeTables[0].peTableDescription, "Penerangan Zone B");
+  assert.equal(summarisePe(restored).tables[1].description, "Penerangan Zone B");
+  assert.equal(summarisePe(restored).total, 20);
+});
+
+test("legacy combination settings are discarded and blank PE tables remain independent", () => {
+  const record = normaliseRecord({
+    peRows: [{ premisesId: "school-day-student", quantity: "100" }],
+    additionalPeTables: [null], combinePeTables: "no", selectedPeTable: "1"
+  });
+  assert.equal(summarisePe(record).tables[1].hasCalculatedValue, false);
+  assert.equal(calculatePreliminaryDesign(record, 1).designPeakFlowLps, null);
+  assert.equal("selectedPeTable" in record, false);
+  assert.equal("combinePeTables" in record, false);
+  assert.equal(record.peTableDescription, "");
+  assert.equal(summarisePe(record).total, 20);
+  const legacy = normaliseRecord({ peRows: record.peRows });
+  assert.deepEqual(legacy.additionalPeTables, []);
+  assert.equal(summarisePe(legacy).total, 20);
+  assert.equal(peTableTitle("4.0", 0, "Zone A"), "Jadual 4.1 : Pengiraan Penduduk Setara (Zone A)");
+  assert.equal(peTableTitle("3.0", 1, "Zone B"), "Jadual 3.2 : Pengiraan Penduduk Setara (Zone B)");
 });
 
 test("PE remarks survive JSON round trips without changing calculations", () => {
@@ -244,9 +297,8 @@ test("PE quantity for 100m2 gross area categories uses full area before rounding
 test("preliminary design is calculated automatically from total PE and the fixed exponent", () => {
   const record = createBlankRecord();
   record.peRows = [
-    { premisesId: "school-day-student", quantity: "360" }
+    { premisesId: "school-day-student", quantity: "400" }
   ];
-  record.peAdjustment = "8";
 
   const result = calculatePreliminaryDesign(record);
   assert.equal(result.pe, 80);
@@ -344,7 +396,7 @@ test("excluded editor panels close and renumber, then restore without losing nar
       querySelector: () => summary };
   });
   const context = { record, editor: { querySelectorAll: () => panels },
-    isAppealSubmission, proposalSectionTitle, syncAppealFields: () => {} };
+    isAppealSubmission, proposalSectionTitle, syncAppealFields: () => {}, syncPeTableCaptions: () => {} };
   const syncCode = app.slice(app.indexOf("function syncContentSectionNumbers()"), app.indexOf("function activeContentsSections()"));
   const figureCode = app.slice(app.indexOf("function figureSectionLabel(id)"), app.indexOf("function renderFigureEditors()"));
   record.contentsSections[0].enabled = "no";
@@ -397,7 +449,7 @@ test("template credit is labelled screen-only and suppressed in print styling", 
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   const printCss = css.slice(css.indexOf("@media print"));
 
-  assert.match(html, /Hafize \| Version 1\.0\.24/);
+  assert.match(html, /Hafize \| Version 1\.0\.28/);
   assert.match(html, /template-credit screen-only/);
   assert.equal(
     html.includes("is visible in the template interface only and will not be printed in the PDF"),
@@ -417,11 +469,11 @@ test("print layout protects headings and paragraphs from orphaned page breaks", 
 
 test("browser scripts remain compatible with static web hosting under a nested route", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.24"></script>');
-  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.24"></script>');
+  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.28"></script>');
+  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.28"></script>');
 
   assert.equal(html.includes('type="module"'), false);
-  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.24">/);
+  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.28">/);
   assert.ok(modelPosition >= 0);
   assert.ok(appPosition > modelPosition);
 });

@@ -8,6 +8,8 @@ const {
   activeRows,
   calculatePreliminaryDesign,
   createBlankRecord,
+  createPeTable,
+  peTableTitle,
   figureLabel,
   isAppealSubmission,
   proposalSectionTitle,
@@ -34,6 +36,7 @@ const passwordGate = document.querySelector("#passwordGate");
 const passwordForm = document.querySelector("#passwordForm");
 const passwordInput = document.querySelector("#appPassword");
 const passwordError = document.querySelector("#passwordError");
+const peTableTemplate = document.querySelector("#primaryPeTable").cloneNode(true);
 
 const APP_PASSWORD = "pendksi1";
 
@@ -379,7 +382,7 @@ function formatAmount(value, maximumDigits = 2) {
   });
 }
 
-function inputForRow(arrayName, index, field) {
+function inputForRow(arrayName, index, field, tableRecord = record) {
   const label = node("label");
   label.append(field.label);
   const input = document.createElement("input");
@@ -390,7 +393,7 @@ function inputForRow(arrayName, index, field) {
   if (field.type === "number") {
     input.step = "any";
   }
-  input.value = record[arrayName][index][field.key] || "";
+  input.value = tableRecord[arrayName][index][field.key] || "";
   label.append(input);
   return label;
 }
@@ -404,6 +407,7 @@ function syncContentSectionNumbers() {
     }
   });
   syncEditorSections();
+  syncPeTableCaptions();
 }
 
 function syncEditorSections() {
@@ -516,10 +520,9 @@ function renderContentsSectionsEditor() {
   });
 }
 
-function renderPeTableEditor(bodyId, arrayName) {
-  const body = document.querySelector(`#${bodyId}`);
+function renderPeTableEditor(body, arrayName, tableRecord) {
   body.replaceChildren();
-  record[arrayName].forEach((rowData, index) => {
+  tableRecord[arrayName].forEach((rowData, index) => {
     const row = node("tr");
     const premisesCell = node("td");
     const premises = document.createElement("select");
@@ -535,7 +538,7 @@ function renderPeTableEditor(bodyId, arrayName) {
     const remarks = inputForRow(arrayName, index, {
       key: "remarks",
       label: "Remarks"
-    });
+    }, tableRecord);
     remarks.querySelector("input").placeholder = "e.g. Bilik Darjah";
     premisesCell.append(remarks);
     row.append(premisesCell);
@@ -558,13 +561,48 @@ function renderPeTableEditor(bodyId, arrayName) {
   });
 }
 
+function peRecordForElement(element) {
+  const index = Number(element.closest("[data-pe-table]")?.dataset.peTable || 0);
+  return index === 0 ? record : record.additionalPeTables[index - 1];
+}
+
+function syncPeTableCaptions() {
+  const sectionNumber = record.contentsSections.find((section) => section.id === "4.0")?.number || "4.0";
+  const tables = [record, ...record.additionalPeTables];
+  editor.querySelectorAll("[data-pe-table]").forEach((container) => {
+    const index = Number(container.dataset.peTable);
+    if (tables[index]) {
+      container.querySelector("[data-pe-caption]").textContent = peTableTitle(sectionNumber, index, tables[index].peTableName);
+    }
+  });
+}
+
 function renderPeEditor() {
-  renderPeTableEditor("peEditor", "peRows");
-  renderPeTableEditor("existingPeEditor", "existingPeRows");
-  const existingFields = document.querySelector("#existingPeFields");
-  if (existingFields) {
-    existingFields.hidden = record.existingPeEnabled !== "yes";
-  }
+  const additional = document.querySelector("#additionalPeTables");
+  additional.replaceChildren();
+  record.additionalPeTables.forEach((table, index) => {
+    const container = peTableTemplate.cloneNode(true);
+    container.removeAttribute("id");
+    container.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+    container.dataset.peTable = String(index + 1);
+    const remove = node("button", "row-remove", "Buang jadual PE");
+    remove.type = "button";
+    remove.dataset.removePeTable = String(index + 1);
+    container.append(remove);
+    additional.append(container);
+  });
+  editor.querySelectorAll("[data-pe-table]").forEach((container) => {
+    const tableRecord = peRecordForElement(container);
+    container.querySelectorAll("[data-simple-field]").forEach((input) => {
+      input.value = tableRecord[input.dataset.simpleField] || "";
+    });
+    container.querySelectorAll("[data-pe-array]").forEach((body) => {
+      renderPeTableEditor(body, body.dataset.peArray, tableRecord);
+    });
+    const existingFields = container.querySelector("[data-existing-pe-fields]");
+    existingFields.hidden = tableRecord.existingPeEnabled !== "yes";
+  });
+  syncPeTableCaptions();
 }
 
 function storeHistoryEntry(path, value) {
@@ -906,8 +944,15 @@ function appendPeRows(table, rows, blankText, subtotalLabel, subtotalValue) {
 
 function renderPe(body, config) {
   const summary = summarisePe(record);
-  const section = createConfiguredSection(config, "4.0", "PENGIRAAN PENDUDUK SETARA (PE)");
-  section.append(node("p", "", STANDARD_PE_BASIS));
+  summary.tables.forEach((table, index) => renderPeGroup(body, config, table, index));
+}
+
+function renderPeGroup(body, config, summary, index) {
+  const section = index === 0
+    ? createConfiguredSection(config, "4.0", "PENGIRAAN PENDUDUK SETARA (PE)")
+    : node("section", "report-section");
+  if (index === 0) section.append(node("p", "", STANDARD_PE_BASIS));
+  section.append(node("h3", "pe-table-caption", peTableTitle(config.number || "4.0", index, summary.name)));
   section.append(node("p", "pe-table-title", "PE Cadangan Projek"));
   const proposedTable = reportTable([
     "Jenis Premis",
@@ -972,19 +1017,15 @@ function renderPe(body, config) {
     );
     summaryTable.body.append(existingSummary);
   }
-  if (summary.showAdjustment) {
-    const adjustment = node("tr");
-    const label = node("td", "", "Penggenapan / pelarasan terkawal");
-    adjustment.append(label);
-    reportCell(adjustment, formatAmount(summary.adjustment));
-    summaryTable.body.append(adjustment);
-  }
   const total = node("tr", "pe-total");
   const totalLabel = node("td", "", "JUMLAH PE");
   total.append(totalLabel);
   reportCell(total, summary.hasCalculatedValue ? formatAmount(summary.total) : "", "Jumlah PE");
   summaryTable.body.append(total);
   section.append(summaryTable.table);
+  if (filled(summary.description)) {
+    paragraphValue(section, summary.description, "");
+  }
   body.append(section);
 }
 
@@ -1024,9 +1065,17 @@ function calculationStep(label) {
   return step;
 }
 
-function renderPreliminary(body, config) {
-  const section = createConfiguredSection(config, "7.0", "PENGIRAAN REKABENTUK AWALAN");
-  const calculation = calculatePreliminaryDesign(record);
+function renderPreliminary(body, config, tableIndex = 0) {
+  const section = tableIndex === 0
+    ? createConfiguredSection(config, "7.0", "PENGIRAAN REKABENTUK AWALAN")
+    : node("section", "report-section");
+  section.dataset.peCalculation = String(tableIndex);
+  const table = summarisePe(record).tables[tableIndex];
+  const calculation = calculatePreliminaryDesign(record, tableIndex);
+  const peNumber = record.contentsSections.find((item) => item.id === "4.0")?.number;
+  const heading = peNumber ? peTableTitle(peNumber, tableIndex, table.name)
+    : `Pengiraan PE ${tableIndex + 1}${table.name ? ` (${table.name})` : ""}`;
+  section.append(node("h3", "", heading));
   const calculated = calculation.designPeakFlowLps !== null;
 
   const pe = calculationStep("a) Equivalent Population (PE)");
@@ -1283,7 +1332,7 @@ function renderBody() {
       } else if (config.id === "6.0") {
         renderProposal(body, config);
       } else if (config.id === "7.0") {
-        renderPreliminary(body, config);
+        summarisePe(record).tables.forEach((_, index) => renderPreliminary(body, config, index));
       } else if (config.id === "8.0") {
         renderHydraulic(body, config);
       } else if (config.id === "9.0") {
@@ -1629,7 +1678,8 @@ editor.addEventListener("input", (event) => {
       renderContentsSectionsEditor();
     }
   } else if (target.dataset.simpleField) {
-    record[target.dataset.simpleField] = target.value;
+    const tableRecord = target.closest("[data-pe-table]") ? peRecordForElement(target) : record;
+    tableRecord[target.dataset.simpleField] = target.value;
     if (["existingPeEnabled", "includeExistingPeInTotal"].includes(target.dataset.simpleField)) {
       renderPeEditor();
     }
@@ -1641,7 +1691,7 @@ editor.addEventListener("input", (event) => {
   } else if (target.dataset.designField) {
     record.design[target.dataset.designField] = target.value;
   } else if (target.dataset.array) {
-    const row = record[target.dataset.array][Number(target.dataset.index)];
+    const row = peRecordForElement(target)[target.dataset.array][Number(target.dataset.index)];
     row[target.dataset.key] = target.value;
     if (target.dataset.key === "premisesId") {
       const option = PE_PREMISES_OPTIONS.find((item) => item.id === target.value);
@@ -1678,6 +1728,22 @@ editor.addEventListener("change", (event) => {
 });
 
 editor.addEventListener("click", (event) => {
+  const addTable = event.target.closest("#addPeTable");
+  if (addTable) {
+    record.additionalPeTables.push(createPeTable());
+    renderPeEditor();
+    saveAndRender("Jadual PE ditambah");
+    return;
+  }
+  const removeTable = event.target.closest("[data-remove-pe-table]");
+  if (removeTable) {
+    const index = Number(removeTable.dataset.removePeTable);
+    if (!window.confirm("Buang jadual PE ini dan semua barisnya?")) return;
+    record.additionalPeTables.splice(index - 1, 1);
+    renderPeEditor();
+    saveAndRender("Jadual PE dibuang");
+    return;
+  }
   const closeDetails = event.target.closest("[data-close-details]");
   if (closeDetails) {
     const details = closeDetails.closest("details");
@@ -1692,7 +1758,7 @@ editor.addEventListener("click", (event) => {
     const blank = ["peRows", "existingPeRows"].includes(arrayName)
       ? PE_BLANK_ROW
       : CARD_DEFINITIONS[arrayName].blank;
-    record[arrayName].push(clone(blank));
+    peRecordForElement(add)[arrayName].push(clone(blank));
     renderCardEditors();
     renderPeEditor();
     saveAndRender();
@@ -1701,12 +1767,13 @@ editor.addEventListener("click", (event) => {
   const remove = event.target.closest("[data-remove]");
   if (remove) {
     const arrayName = remove.dataset.remove;
-    record[arrayName].splice(Number(remove.dataset.index), 1);
-    if (!record[arrayName].length) {
+    const tableRecord = peRecordForElement(remove);
+    tableRecord[arrayName].splice(Number(remove.dataset.index), 1);
+    if (!tableRecord[arrayName].length) {
       const blank = ["peRows", "existingPeRows"].includes(arrayName)
         ? PE_BLANK_ROW
         : CARD_DEFINITIONS[arrayName].blank;
-      record[arrayName].push(clone(blank));
+      tableRecord[arrayName].push(clone(blank));
     }
     renderCardEditors();
     renderPeEditor();
@@ -1893,15 +1960,17 @@ editor.querySelectorAll("details").forEach((details) => {
     await paginationReady;
     const selector = details.dataset.previewTarget || `[data-report-section-id="${details.dataset.editorSection}"]`;
     const target = reportDocument.querySelector(selector);
-    if (!details.open || details.hidden || !target) {
+    if (!details.open || details.hidden || !target || !window.matchMedia("(min-width: 1161px)").matches) {
       return;
     }
     const heading = details.querySelector("summary");
-    const offset = window.matchMedia("(min-width: 1161px)").matches
-      ? heading.getBoundingClientRect().top
-      : 15;
-    window.scrollBy({
-      top: target.getBoundingClientRect().top - offset,
+    const preview = document.querySelector(".preview-shell");
+    preview.scrollTo({
+      top: preview.scrollTop + target.getBoundingClientRect().top - preview.getBoundingClientRect().top,
+      behavior: "smooth"
+    });
+    window.scrollTo({
+      top: window.scrollY + heading.getBoundingClientRect().top - 15,
       behavior: "smooth"
     });
   });

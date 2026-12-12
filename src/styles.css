@@ -185,10 +185,7 @@ button,
 }
 
 .editor {
-  position: sticky;
-  top: 15px;
-  max-height: calc(100vh - 30px);
-  overflow: auto;
+  min-width: 0;
   padding-right: 5px;
 }
 
@@ -484,6 +481,24 @@ select:focus {
   font-size: 0.9em;
 }
 
+.pe-table-editor {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+#additionalPeTables .pe-table-editor {
+  margin-bottom: 14px;
+}
+
+.pe-table-caption {
+  margin-bottom: 3mm;
+  font-size: 10.5pt;
+  font-weight: 700;
+  text-align: center;
+}
+
 .selected-methods {
   margin-top: 12px;
 }
@@ -507,6 +522,10 @@ select:focus {
 
 .preview-shell {
   min-width: 0;
+  position: sticky;
+  top: 15px;
+  max-height: calc(100vh - 30px);
+  overflow: auto;
 }
 
 .preview-header {
@@ -1126,6 +1145,12 @@ select:focus {
     margin-bottom: 24px;
     padding-right: 0;
   }
+
+  .preview-shell {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 700px) {
@@ -1183,6 +1208,9 @@ select:focus {
   .studio,
   .preview-shell {
     display: block;
+    position: static;
+    max-height: none;
+    overflow: visible;
     max-width: none;
     margin: 0;
     padding: 0;

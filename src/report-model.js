@@ -2,7 +2,7 @@
 const APP_META = Object.freeze({
   appName: "IWK Report Template",
   documentName: "Laporan Kejuruteraan Sistem Pembetungan",
-  credit: "Hafize | Version 1.0.24",
+  credit: "Hafize | Version 1.0.28",
   storageKey: "swa-c-report-template-draft-v1",
   historyKey: "swa-c-report-template-history-v1",
   projectLibraryKey: "ur20a-report-template-project-library-v1",
@@ -370,11 +370,13 @@ function createBlankRecord() {
     },
     criteria: defaultCriteria.map(([item, value, unit]) => ({ item, value, unit })),
     peBasis: "",
+    peTableName: "",
+    peTableDescription: "",
+    additionalPeTables: [],
     peRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "", remarks: "" }],
     existingPeEnabled: "no",
     existingPeRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "", remarks: "" }],
     includeExistingPeInTotal: "no",
-    peAdjustment: "",
     contentsSections: defaultContentsSections.map((section) => ({ ...section })),
     hydraulic: {
       calculationSource: "",
@@ -463,6 +465,34 @@ function peQuantityDivisor(unit) {
   return normalisedUnit.startsWith("100m2") ? 100 : 1;
 }
 
+function createPeTable() {
+  return {
+    peTableName: "",
+    peTableDescription: "",
+    peRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "", remarks: "" }],
+    existingPeEnabled: "no",
+    existingPeRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "", remarks: "" }],
+    includeExistingPeInTotal: "no"
+  };
+}
+
+function normalisePeTable(value) {
+  const incoming = plainObject(value);
+  const defaults = createPeTable();
+  return {
+    peTableName: text(incoming.peTableName),
+    peTableDescription: text(incoming.peTableDescription),
+    peRows: normalisePeRows(incoming.peRows, defaults.peRows),
+    existingPeEnabled: incoming.existingPeEnabled === "yes" ? "yes" : "no",
+    existingPeRows: normalisePeRows(incoming.existingPeRows, defaults.existingPeRows),
+    includeExistingPeInTotal: incoming.includeExistingPeInTotal === "yes" ? "yes" : "no"
+  };
+}
+
+function peTableTitle(sectionNumber, index, name) {
+  return `Jadual ${sectionNumber.split(".")[0]}.${index + 1} : Pengiraan Penduduk Setara${text(name).trim() ? ` (${text(name).trim()})` : ""}`;
+}
+
 function normaliseRecord(value) {
   const defaults = createBlankRecord();
   const incoming = plainObject(value);
@@ -473,6 +503,8 @@ function normaliseRecord(value) {
   const site = plainObject(incoming.site);
   const design = plainObject(incoming.design);
   const hydraulic = plainObject(incoming.hydraulic);
+  const additionalPeTables = Array.isArray(incoming.additionalPeTables)
+    ? incoming.additionalPeTables.map(normalisePeTable) : [];
   const normalisedCover = Object.fromEntries(
     Object.keys(defaults.cover).map((key) => [key, text(cover[key] ?? defaults.cover[key])])
   );
@@ -540,12 +572,14 @@ function normaliseRecord(value) {
         !FIXED_CRITERIA.some((fixed) => fixed.item.toLowerCase() === criterion.item.trim().toLowerCase())
     ),
     peBasis: text(incoming.peBasis),
+    peTableName: text(incoming.peTableName),
+    peTableDescription: text(incoming.peTableDescription),
+    additionalPeTables,
     peRows: normalisePeRows(incoming.peRows, defaults.peRows),
     existingPeEnabled: text(incoming.existingPeEnabled) === "yes" ? "yes" : defaults.existingPeEnabled,
     existingPeRows: normalisePeRows(incoming.existingPeRows, defaults.existingPeRows),
     includeExistingPeInTotal:
       text(incoming.includeExistingPeInTotal) === "yes" ? "yes" : defaults.includeExistingPeInTotal,
-    peAdjustment: text(incoming.peAdjustment),
     contentsSections: normaliseContentsSections(incoming.contentsSections),
     hydraulic: {
       calculationSource: ["excel", "mits"].includes(text(hydraulic.calculationSource))
@@ -574,8 +608,7 @@ function getPath(record, path) {
   return text(record[group]?.[key]);
 }
 
-function summarisePe(value) {
-  const record = normaliseRecord(value);
+function summarisePeTable(record) {
   const summariseRows = (rows) =>
     rows
       .map((row) => {
@@ -603,9 +636,10 @@ function summarisePe(value) {
   const existingSubtotal = existingRows.reduce((sum, row) => sum + (row.subtotal ?? 0), 0);
   const includeExistingPeInTotal = existingPeEnabled && record.includeExistingPeInTotal === "yes";
   const includedExistingSubtotal = includeExistingPeInTotal ? existingSubtotal : 0;
-  const adjustment = numeric(record.peAdjustment);
 
   return {
+    name: record.peTableName,
+    description: record.peTableDescription,
     rows,
     existingPeEnabled,
     existingRows,
@@ -613,19 +647,26 @@ function summarisePe(value) {
     existingSubtotal,
     includeExistingPeInTotal,
     includedExistingSubtotal,
-    adjustment: adjustment ?? 0,
-    showAdjustment: adjustment !== null,
-    total: subtotal + includedExistingSubtotal + (adjustment ?? 0),
+    total: subtotal + includedExistingSubtotal,
     hasCalculatedValue:
       rows.some((row) => row.subtotal !== null) ||
-      (includeExistingPeInTotal && existingRows.some((row) => row.subtotal !== null)) ||
-      adjustment !== null
+      (includeExistingPeInTotal && existingRows.some((row) => row.subtotal !== null))
   };
 }
 
-function calculatePreliminaryDesign(value) {
+function summarisePe(value) {
   const record = normaliseRecord(value);
-  const pe = summarisePe(record);
+  const tables = [record, ...record.additionalPeTables].map(summarisePeTable);
+  return {
+    ...tables[0],
+    tables
+  };
+}
+
+function calculatePreliminaryDesign(value, tableIndex = 0) {
+  const record = normaliseRecord(value);
+  const tables = summarisePe(record).tables;
+  const pe = tables[tableIndex] || tables[0];
   const coefficient = numeric(record.design.peakFactorCoefficient);
   const exponent = -0.11;
   const flowRateM3PerPeDay = 0.15;
@@ -713,6 +754,8 @@ globalThis.SwaReportModel = Object.freeze({
   activeRows,
   calculatePreliminaryDesign,
   createBlankRecord,
+  createPeTable,
+  peTableTitle,
   figureLabel,
   isAppealSubmission,
   proposalSectionTitle,

@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.28 - 2026-12-13
+
+- Removed the editor's nested height-limited scroll area so long PE forms and subsequent settings are reachable with normal page scrolling.
+- Made the desktop preview sticky and independently scrollable; opening settings navigates the preview without scrolling the page through report pages.
+- Kept mobile layouts and printed reports in normal document flow without preview height restrictions.
+
+## 1.0.27 - 2026-12-13
+
+- Removed combined/selected PE table controls and aggregate summaries; each table now has separate preliminary design calculations.
+- Added a manual description per PE table, displayed below its totals and retained in saved/exported records.
+
+## 1.0.26 - 2026-12-13
+
+- Removed manual PE rounding / controlled adjustments from all table editors, report summaries and calculations.
+- Discarded legacy adjustment fields when loading records; automatic per-row PE rounding remains in place.
+
+## 1.0.25 - 2026-12-13
+
+- Added multiple PE tables with independent premises, remarks, existing PE options and adjustments.
+- Added manual zone names with automatic Jadual x.y : Pengiraan Penduduk Setara (zone) captions.
+- Added combined PE totals or single-table selection for preliminary design, while displaying all tables in the report.
+- Preserved legacy PE records as the first table and included additional tables in saved/exported records.
+
 ## 1.0.24 - 2026-12-13
 
 - Hide and close editor panels for excluded contents sections; restore them on inclusion without removing saved inputs.

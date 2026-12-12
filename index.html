@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#123f49">
     <title>IWK Report Template | Printable A4 Report Builder</title>
-    <link rel="stylesheet" href="./src/styles.css?v=1.0.24">
+    <link rel="stylesheet" href="./src/styles.css?v=1.0.28">
   </head>
   <body class="auth-locked">
     <section id="passwordGate" class="password-gate screen-only" aria-label="App password">
@@ -28,7 +28,7 @@
           <p class="kicker">Shared web report application</p>
           <h1>IWK <span>Report Template</span></h1>
         </div>
-        <p class="template-credit screen-only">Hafize | Version 1.0.24</p>
+        <p class="template-credit screen-only">Hafize | Version 1.0.28</p>
       </div>
       <div class="header-summary">
         <p>
@@ -267,6 +267,17 @@
               For categories stated per 100m2 gross area, enter the full gross area in m2
               (example: 532), not 5.32.
             </p>
+            <p class="field-note">Setiap jadual PE dan pengiraan rekabentuk awalannya dipaparkan secara berasingan.</p>
+            <div id="primaryPeTable" class="pe-table-editor" data-pe-table="0">
+            <h3 class="editor-subtitle" data-pe-caption></h3>
+            <label>
+              Nama zon / kawasan
+              <input data-simple-field="peTableName" placeholder="Contoh: Zone A">
+            </label>
+            <label>
+              Penerangan jadual
+              <textarea data-simple-field="peTableDescription" rows="3" placeholder="Masukkan penerangan untuk jadual ini."></textarea>
+            </label>
             <h3 class="editor-subtitle">PE cadangan projek</h3>
             <div class="table-scroller">
               <table class="editor-table pe-editor">
@@ -277,7 +288,7 @@
                     <th></th>
                   </tr>
                 </thead>
-                <tbody id="peEditor"></tbody>
+                <tbody id="peEditor" data-pe-array="peRows"></tbody>
               </table>
             </div>
             <button class="row-action" data-add="peRows" type="button">Add PE row</button>
@@ -288,7 +299,7 @@
                 <option value="yes">Ya</option>
               </select>
             </label>
-            <div id="existingPeFields">
+            <div id="existingPeFields" data-existing-pe-fields>
               <h3 class="editor-subtitle">PE sedia ada</h3>
               <div class="table-scroller">
                 <table class="editor-table pe-editor">
@@ -299,7 +310,7 @@
                       <th></th>
                     </tr>
                   </thead>
-                  <tbody id="existingPeEditor"></tbody>
+                  <tbody id="existingPeEditor" data-pe-array="existingPeRows"></tbody>
                 </table>
               </div>
               <button class="row-action" data-add="existingPeRows" type="button">Add existing PE row</button>
@@ -311,10 +322,9 @@
                 </select>
               </label>
             </div>
-            <label class="short-input">
-              Rounding / controlled adjustment (PE)
-              <input data-simple-field="peAdjustment" type="number" step="any" placeholder="0">
-            </label>
+            </div>
+            <div id="additionalPeTables"></div>
+            <button class="row-action" id="addPeTable" type="button">Tambah jadual PE</button>
           </details>
 
           <details data-editor-section="5.0">
@@ -350,7 +360,7 @@
           <details data-editor-section="7.0">
             <summary>7.0 Pengiraan rekabentuk awalan</summary>
             <p class="field-note">
-              The preliminary calculation is generated automatically from the total PE above.
+              Preliminary calculations are generated separately from each PE table above.
               ADWF uses the fixed rate of 0.15 m3/PE/day.
             </p>
             <label class="short-input">
@@ -412,7 +422,7 @@
       </section>
     </main>
 
-    <script src="./src/report-model.js?v=1.0.24"></script>
-    <script src="./src/app.js?v=1.0.24"></script>
+    <script src="./src/report-model.js?v=1.0.28"></script>
+    <script src="./src/app.js?v=1.0.28"></script>
   </body>
 </html>

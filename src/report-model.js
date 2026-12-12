@@ -2,7 +2,7 @@
 const APP_META = Object.freeze({
   appName: "IWK Report Template",
   documentName: "Laporan Kejuruteraan Sistem Pembetungan",
-  credit: "Hafize | Version 1.0.11",
+  credit: "Hafize | Version 1.0.24",
   storageKey: "swa-c-report-template-draft-v1",
   historyKey: "swa-c-report-template-history-v1",
   projectLibraryKey: "ur20a-report-template-project-library-v1",
@@ -23,6 +23,8 @@ const REPORT_SECTIONS = Object.freeze([
 ]);
 
 const REPORT_CODE_OPTIONS = Object.freeze([
+  "Rayuan Teknikal IWK",
+  "Rayuan Teknikal SPAN",
   "UR20A",
   "SWA-P",
   "SWA-D",
@@ -39,10 +41,13 @@ const defaultContentsSections = REPORT_SECTIONS.map(([number, title]) => ({
   content: ""
 }));
 
+const FIXED_CRITERIA = Object.freeze([
+  Object.freeze({ item: "Aliran purata air harian per kapita", value: "210", unit: "liter/hari" }),
+  Object.freeze({ item: "Halaju aliran minimum", value: "0.8", unit: "m/s" }),
+  Object.freeze({ item: "Halaju aliran maksimum", value: "4.0", unit: "m/s" })
+]);
+
 const defaultCriteria = [
-  ["Aliran purata air harian per kapita", "210", "liter/hari"],
-  ["Halaju aliran minimum", "0.8", "m/s"],
-  ["Halaju aliran maksimum", "4.0", "m/s"],
   ["Jarak lurang maksimum", "", "m"],
   ["Jenis dan diameter paip", "", ""]
 ];
@@ -286,6 +291,21 @@ function safeFileStem(value) {
   );
 }
 
+function figureLabel(sectionId, index, count) {
+  const number = sectionId.replace(/\.0$/, "");
+  return `Rajah ${number}${count > 1 ? `.${index + 1}` : ""}`;
+}
+
+function isAppealSubmission(code) {
+  return ["Rayuan Teknikal IWK", "Rayuan Teknikal SPAN"].includes(code);
+}
+
+function proposalSectionTitle(code) {
+  return isAppealSubmission(code)
+    ? "RAYUAN DAN CADANGAN SISTEM RAWATAN KUMBAHAN PROJEK"
+    : "CADANGAN SISTEM RAWATAN KUMBAHAN PROJEK";
+}
+
 function plainObject(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -300,6 +320,7 @@ function numeric(value) {
 
 function createBlankRecord() {
   return {
+    figures: { "1.0": [], "5.0": [], "6.0": [], "6.1": [] },
     control: {
       reportDate: "",
       documentReference: "",
@@ -331,6 +352,7 @@ function createBlankRecord() {
       criteriaBasis: "",
       existingSystem: "",
       proposal: "",
+      appeal: "",
       hydraulicBasis: ""
     },
     site: {
@@ -348,9 +370,9 @@ function createBlankRecord() {
     },
     criteria: defaultCriteria.map(([item, value, unit]) => ({ item, value, unit })),
     peBasis: "",
-    peRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "" }],
+    peRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "", remarks: "" }],
     existingPeEnabled: "no",
-    existingPeRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "" }],
+    existingPeRows: [{ premisesId: "", premises: "", quantity: "", rate: "", unit: "", remarks: "" }],
     includeExistingPeInTotal: "no",
     peAdjustment: "",
     contentsSections: defaultContentsSections.map((section) => ({ ...section })),
@@ -427,6 +449,7 @@ function normalisePeRows(rows, defaults) {
     const option = pePremisesOption(safeRow.premisesId) || pePremisesOptionByPremises(safeRow.premises);
     return {
       premisesId: option?.id || text(safeRow.premisesId),
+      remarks: text(safeRow.remarks),
       premises: option?.premises || text(safeRow.premises),
       quantity: text(safeRow.quantity),
       rate: option?.rate || text(safeRow.rate),
@@ -453,15 +476,16 @@ function normaliseRecord(value) {
   const normalisedCover = Object.fromEntries(
     Object.keys(defaults.cover).map((key) => [key, text(cover[key] ?? defaults.cover[key])])
   );
+  normalisedCover.reportTitle = defaults.cover.reportTitle;
+  if (normalisedCover.reportCode === "Rayuan") {
+    normalisedCover.reportCode = "Rayuan Teknikal IWK";
+  }
   if (!REPORT_CODE_OPTIONS.includes(normalisedCover.reportCode)) {
     normalisedCover.reportCode = defaults.cover.reportCode;
   }
   const normalisedControl = Object.fromEntries(
     Object.keys(defaults.control).map((key) => [key, text(control[key] ?? defaults.control[key])])
   );
-  if (normalisedCover.reportCode === "UR20A") {
-    normalisedControl.documentReference = "";
-  }
   const formulaCandidates = [
     text(hydraulic.formulaId),
     ...(Array.isArray(hydraulic.formulaIds) ? hydraulic.formulaIds.map(text) : [])
@@ -482,6 +506,18 @@ function normaliseRecord(value) {
     : defaults.site.introductionType;
 
   return {
+    figures: Object.fromEntries(["1.0", "5.0", "6.0", "6.1"].map((id) => [id,
+      (Array.isArray(incoming.figures?.[id]) ? incoming.figures[id] : [])
+        .map((figure) => {
+          const item = plainObject(figure);
+          return {
+            image: /^data:image\/(png|jpeg);base64,[a-z0-9+/=\s]+$/i.test(text(item.image)) ? text(item.image) : "",
+            width: Math.min(100, Math.max(20, numeric(item.width) ?? 100)),
+            title: text(item.title),
+            description: text(item.description)
+          };
+        })
+    ])),
     control: normalisedControl,
     cover: normalisedCover,
     logos: Object.fromEntries(
@@ -500,7 +536,8 @@ function normaliseRecord(value) {
       )
     },
     criteria: normaliseRows(incoming.criteria, defaults.criteria, ["item", "value", "unit"]).filter(
-      (criterion) => !/faktor aliran puncak/i.test(criterion.item)
+      (criterion) => !/faktor aliran puncak/i.test(criterion.item) &&
+        !FIXED_CRITERIA.some((fixed) => fixed.item.toLowerCase() === criterion.item.trim().toLowerCase())
     ),
     peBasis: text(incoming.peBasis),
     peRows: normalisePeRows(incoming.peRows, defaults.peRows),
@@ -553,6 +590,7 @@ function summarisePe(value) {
       .filter(
         (row) =>
           row.premises.trim() ||
+          row.remarks.trim() ||
           row.quantity.trim() ||
           row.rate.trim() ||
           row.unit.trim() ||
@@ -639,6 +677,9 @@ function requiredFieldsMissing(value) {
   }
   if (included("6.0")) {
     required.push(["narrative.proposal", "Cadangan sistem rawatan"]);
+    if (isAppealSubmission(record.cover.reportCode)) {
+      required.push(["narrative.appeal", "Rayuan"]);
+    }
   }
 
   const missing = required
@@ -664,6 +705,7 @@ function requiredFieldsMissing(value) {
 
 globalThis.SwaReportModel = Object.freeze({
   APP_META,
+  FIXED_CRITERIA,
   HYDRAULIC_FORMULAS,
   PE_PREMISES_OPTIONS,
   REPORT_CODE_OPTIONS,
@@ -671,6 +713,9 @@ globalThis.SwaReportModel = Object.freeze({
   activeRows,
   calculatePreliminaryDesign,
   createBlankRecord,
+  figureLabel,
+  isAppealSubmission,
+  proposalSectionTitle,
   getPath,
   normaliseRecord,
   requiredFieldsMissing,

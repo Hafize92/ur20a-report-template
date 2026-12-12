@@ -213,14 +213,7 @@ button,
 
 .project-library {
   margin-bottom: 14px;
-  padding: 17px 19px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
-}
-
-.project-library > strong {
-  color: var(--deep);
+  padding: 0;
 }
 
 .library-actions {
@@ -479,9 +472,16 @@ select:focus {
 }
 
 .editor-subtitle {
-  margin: 16px 0 8px;
+  margin-top: 16px;
+  margin-bottom: 8px;
   color: var(--ink);
   font-size: 0.9rem;
+}
+
+.pe-remarks {
+  display: block;
+  margin-top: 1mm;
+  font-size: 0.9em;
 }
 
 .selected-methods {
@@ -554,6 +554,37 @@ select:focus {
   top: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+.figure-thumbnail {
+  display: block;
+  max-width: 100%;
+  max-height: 140px;
+  margin: 10px auto;
+  object-fit: contain;
+}
+
+.report-figure {
+  margin: 0 0 6mm;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.report-figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 160mm;
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.report-figure figcaption {
+  margin-top: 3mm;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .page-content {
@@ -751,6 +782,27 @@ select:focus {
 
 .contents-page-number {
   text-align: right;
+}
+
+.contents-list .contents-subitem {
+  padding-top: 1mm;
+  padding-bottom: 1mm;
+  font-size: 9.5pt;
+  font-weight: normal;
+}
+
+.contents-subitem .contents-section-title {
+  padding-left: 4mm;
+}
+
+#appealNarrativeField[hidden] {
+  display: none;
+}
+
+.report-section h3 {
+  margin: 3mm 0;
+  font-size: 10.5pt;
+  break-after: avoid;
 }
 
 .body-page {

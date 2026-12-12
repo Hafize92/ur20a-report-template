@@ -46,5 +46,10 @@ remains the shared version for multiple users.
 
 ## Version
 
-`Hafize | Version 1.0.11` is visible in the template interface only and is excluded
+`Hafize | Version 1.0.24` is visible in the template interface only and is excluded
 from the printed PDF.
+
+Increment the patch version for every minor change (1.0.12, 1.0.13, and so on).
+For major changes, increment the minor version and reset the patch (1.1.0, 1.2.0,
+and so on). Update the package, interface credit, asset version queries, tests,
+and changelog together for each release.

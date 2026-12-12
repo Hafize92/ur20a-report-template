@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#123f49">
     <title>IWK Report Template | Printable A4 Report Builder</title>
-    <link rel="stylesheet" href="./src/styles.css?v=1.0.11">
+    <link rel="stylesheet" href="./src/styles.css?v=1.0.24">
   </head>
   <body class="auth-locked">
     <section id="passwordGate" class="password-gate screen-only" aria-label="App password">
@@ -28,7 +28,7 @@
           <p class="kicker">Shared web report application</p>
           <h1>IWK <span>Report Template</span></h1>
         </div>
-        <p class="template-credit screen-only">Hafize | Version 1.0.11</p>
+        <p class="template-credit screen-only">Hafize | Version 1.0.24</p>
       </div>
       <div class="header-summary">
         <p>
@@ -37,7 +37,6 @@
           independent draft unless a record is exported.
         </p>
         <div class="header-actions" aria-label="Document actions">
-          <button class="quiet" id="newRecord" type="button">New blank record</button>
           <button class="quiet" id="exportRecord" type="button">Export record</button>
           <label class="quiet file-action" for="importRecord">Import record</label>
           <input id="importRecord" class="sr-only" type="file" accept="application/json,.json">
@@ -54,8 +53,9 @@
           <p id="saveState" class="save-state" aria-live="polite">Ready</p>
         </div>
 
-        <section class="project-library" aria-label="Saved project copies in this browser">
-          <strong>Saved project copies in this browser</strong>
+        <details class="project-library">
+          <summary>New Project</summary>
+          <button class="row-action" id="newRecord" type="button">New blank record</button>
           <p class="field-note">
             Save each project separately before starting a new blank record. These copies
             remain in this browser profile only; export a record for backup or another device.
@@ -65,6 +65,11 @@
             <input id="projectCopyName" placeholder="e.g. SMK Tengku Ampuan Intan">
           </label>
           <button class="row-action" id="saveProjectCopy" type="button">Save as new project</button>
+        </details>
+
+        <details class="project-library">
+          <summary>Open Saved Project</summary>
+          <p class="field-note">Saved project copies remain in this browser profile only.</p>
           <label>
             Open saved project
             <select id="savedProjectCopies">
@@ -73,17 +78,16 @@
           </label>
           <div class="library-actions">
             <button class="row-action" id="openProjectCopy" type="button">Open selected</button>
-            <button class="row-action danger" id="deleteProjectCopy" type="button">Delete selected</button>
           </div>
           <p id="activeProjectCopy" class="field-note">Active copy: unsaved working draft</p>
-        </section>
+        </details>
 
         <form id="recordEditor">
-          <details>
-            <summary>Document control and cover</summary>
+          <details data-preview-target=".cover-page">
+            <summary>Muka Hadapan</summary>
             <div class="input-grid">
               <label>
-                Report date / month
+                Tarikh Laporan
                 <input data-field="control.reportDate" placeholder="e.g. Mei 2026">
               </label>
               <label id="iwkReferenceField">
@@ -96,22 +100,20 @@
               </label>
             </div>
             <label>
-              Project title
+              Tajuk Projek
               <textarea data-field="cover.projectTitle" rows="3" placeholder="Nama penuh projek untuk muka hadapan"></textarea>
             </label>
             <label>
-              Client / tetuan
+              Nama Tetuan
               <input data-field="cover.client" list="history-client" placeholder="Nama tetuan projek">
               <datalist id="history-client"></datalist>
             </label>
             <div class="input-grid">
               <label>
-                Report title
-                <input data-field="cover.reportTitle">
-              </label>
-              <label>
-                Report code
+                Peringkat Submission
                 <select data-field="cover.reportCode">
+                  <option value="Rayuan Teknikal IWK">Rayuan Teknikal IWK</option>
+                  <option value="Rayuan Teknikal SPAN">Rayuan Teknikal SPAN</option>
                   <option value="UR20A">UR20A</option>
                   <option value="SWA-P">SWA-P</option>
                   <option value="SWA-D">SWA-D</option>
@@ -179,7 +181,7 @@
             </label>
           </details>
 
-          <details>
+          <details data-preview-target=".contents-page">
             <summary>Isi kandungan / report sections</summary>
             <p class="field-note">
               Use the dropdown to include or exclude each section. Add another section
@@ -189,15 +191,15 @@
             <button class="row-action" id="addContentsSection" type="button">Add report section</button>
           </details>
 
-          <details>
-            <summary>Report narrative</summary>
+          <details data-editor-section="1.0">
+            <summary>1.0 Pengenalan</summary>
             <p class="field-note generated-note">
-              <strong>1.0 Pengenalan</strong> is generated automatically using Project title
-              and Client / tetuan in the required standard sentence. Select the site sentence
+              <strong>Pengenalan</strong> is generated automatically using Tajuk Projek
+              and Nama Tetuan in the required standard sentence. Select the site sentence
               type below and fill the controlled project location details.
             </p>
             <label>
-              1.0 Site sentence type
+              Site sentence type
               <select data-site-field="introductionType">
                 <option value="new-school">Sekolah baharu / tapak baharu</option>
                 <option value="additional-block">Tambahan blok dalam sekolah sedia ada</option>
@@ -231,46 +233,32 @@
               </label>
             </div>
             <label>
-              1.0 Additional introduction sentence(s)
+              Additional introduction sentence(s)
               <textarea data-field="narrative.introductionAdditional" rows="3" placeholder="Ayat tambahan untuk Pengenalan, jika perlu."></textarea>
             </label>
+            <div class="figure-editor" data-figure-editor="1.0"></div>
+          </details>
+
+          <details data-editor-section="2.0">
+            <summary>2.0 Objektif</summary>
             <label>
-              2.0 Objektif
+              Objektif
               <textarea data-field="narrative.objective" rows="4" placeholder="Tujuan laporan atau permohonan kelulusan."></textarea>
             </label>
+          </details>
+
+          <details data-editor-section="3.0">
+            <summary>3.0 Kriteria rekabentuk</summary>
             <p class="field-note generated-note">
-              <strong>3.0 Asas kriteria rekabentuk</strong> uses the fixed MS 1228: 1991
+              <strong>Asas kriteria rekabentuk</strong> uses the fixed MS 1228: 1991
               and MSIG/SPAN statement in the report.
             </p>
-            <label>
-              5.0 Keadaan tapak / sistem sedia ada
-              <select data-site-field="existingSystemStatus">
-                <option value="existing">Existing site / system to describe</option>
-                <option value="new">New site with no existing sewerage system</option>
-              </select>
-            </label>
-            <label id="existingSystemNarrativeField">
-              5.0 Sejarah tapak dan sistem sedia ada
-              <textarea data-field="narrative.existingSystem" rows="6" placeholder="Keterangan tapak serta sistem kumbahan sedia ada."></textarea>
-            </label>
-            <label>
-              6.0 Cadangan sistem rawatan
-              <textarea data-field="narrative.proposal" rows="6" placeholder="Skop, sistem dicadangkan, jajaran dan apa-apa syarat berkaitan."></textarea>
-            </label>
-            <p class="field-note generated-note">
-              <strong>8.0 Asas formula / nota hidraulik</strong> is generated from the
-              selected Excel sheet formula or Computer software (MiTS) output method.
-            </p>
-          </details>
-
-          <details>
-            <summary>3.0 Kriteria rekabentuk</summary>
             <p class="field-note">Each entry is composed as a sentence in the report, not displayed in a table.</p>
             <div id="criteriaEditor" class="repeat-cards"></div>
-            <button class="row-action" data-add="criteria" type="button">Add criterion</button>
+            <button class="row-action" data-add="criteria" type="button">Tambah kriteria</button>
           </details>
 
-          <details>
+          <details data-editor-section="4.0">
             <summary>4.0 Population equivalent (PE)</summary>
             <p class="field-note generated-note">
               The PE basis statement is generated automatically using Table 3-1 of
@@ -286,7 +274,6 @@
                   <tr>
                     <th>Premises</th>
                     <th>Qty / Area</th>
-                    <th>PE/unit</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -309,7 +296,6 @@
                     <tr>
                       <th>Premises</th>
                       <th>Qty / Area</th>
-                      <th>PE/unit</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -331,7 +317,37 @@
             </label>
           </details>
 
-          <details>
+          <details data-editor-section="5.0">
+            <summary>5.0 Sejarah tapak dan sistem kumbahan sedia ada</summary>
+            <label>
+              Keadaan tapak / sistem sedia ada
+              <select data-site-field="existingSystemStatus">
+                <option value="existing">Existing site / system to describe</option>
+                <option value="new">New site with no existing sewerage system</option>
+              </select>
+            </label>
+            <label id="existingSystemNarrativeField">
+              Sejarah tapak dan sistem sedia ada
+              <textarea data-field="narrative.existingSystem" rows="6" placeholder="Keterangan tapak serta sistem kumbahan sedia ada."></textarea>
+            </label>
+            <div class="figure-editor" data-figure-editor="5.0"></div>
+          </details>
+
+          <details data-editor-section="6.0">
+            <summary id="proposalSummary">6.0 Cadangan sistem rawatan kumbahan projek</summary>
+            <label id="appealNarrativeField" hidden>
+              <span>6.1 Rayuan</span>
+              <textarea data-field="narrative.appeal" rows="6" placeholder="Nyatakan rayuan teknikal dan justifikasi rayuan."></textarea>
+            </label>
+            <div class="figure-editor" data-figure-editor="6.1" hidden></div>
+            <label>
+              <span id="proposalFieldLabel">Cadangan sistem rawatan</span>
+              <textarea data-field="narrative.proposal" rows="6" placeholder="Skop, sistem dicadangkan, jajaran dan apa-apa syarat berkaitan."></textarea>
+            </label>
+            <div class="figure-editor" data-figure-editor="6.0"></div>
+          </details>
+
+          <details data-editor-section="7.0">
             <summary>7.0 Pengiraan rekabentuk awalan</summary>
             <p class="field-note">
               The preliminary calculation is generated automatically from the total PE above.
@@ -347,8 +363,12 @@
             </p>
           </details>
 
-          <details>
+          <details data-editor-section="8.0">
             <summary>8.0 Formula hidraulik dan output kiraan</summary>
+            <p class="field-note generated-note">
+              <strong>Asas formula / nota hidraulik</strong> is generated from the
+              selected Excel sheet formula or Computer software (MiTS) output method.
+            </p>
             <p class="field-note">
               Select one formula only. Changing the dropdown will replace the previous formula.
             </p>
@@ -372,7 +392,7 @@
             <div id="selectedHydraulicFormulas" class="selected-methods"></div>
           </details>
 
-          <details>
+          <details data-editor-section="9.0" data-preview-target=".appendix-page">
             <summary>9.0 Lampiran separator pages</summary>
             <p class="field-note">Each appendix becomes a full separator page in the PDF.</p>
             <div id="appendixEditor" class="repeat-cards"></div>
@@ -392,7 +412,7 @@
       </section>
     </main>
 
-    <script src="./src/report-model.js?v=1.0.11"></script>
-    <script src="./src/app.js?v=1.0.11"></script>
+    <script src="./src/report-model.js?v=1.0.24"></script>
+    <script src="./src/app.js?v=1.0.24"></script>
   </body>
 </html>

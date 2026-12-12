@@ -1,5 +1,6 @@
 const {
   APP_META,
+  FIXED_CRITERIA,
   HYDRAULIC_FORMULAS,
   PE_PREMISES_OPTIONS,
   REPORT_CODE_OPTIONS,
@@ -7,6 +8,9 @@ const {
   activeRows,
   calculatePreliminaryDesign,
   createBlankRecord,
+  figureLabel,
+  isAppealSubmission,
+  proposalSectionTitle,
   getPath,
   normaliseRecord,
   requiredFieldsMissing,
@@ -24,7 +28,6 @@ const projectCopyName = document.querySelector("#projectCopyName");
 const savedProjectCopies = document.querySelector("#savedProjectCopies");
 const activeProjectCopy = document.querySelector("#activeProjectCopy");
 const contentsSectionsEditor = document.querySelector("#contentsSectionsEditor");
-const iwkReferenceField = document.querySelector("#iwkReferenceField");
 const siteIntroductionFields = document.querySelector("#siteIntroductionFields");
 const existingSchoolIntroField = document.querySelector("#existingSchoolIntroField");
 const passwordGate = document.querySelector("#passwordGate");
@@ -67,7 +70,7 @@ const CARD_DEFINITIONS = Object.freeze({
   criteria: Object.freeze({
     bodyId: "criteriaEditor",
     fields: Object.freeze([
-      { key: "item", label: "Criterion" },
+      { key: "item", label: "Kriteria" },
       { key: "value", label: "Value" },
       { key: "unit", label: "Unit / note" }
     ]),
@@ -85,6 +88,7 @@ const CARD_DEFINITIONS = Object.freeze({
 });
 
 const PE_BLANK_ROW = Object.freeze({
+  remarks: "",
   premisesId: "",
   premises: "",
   quantity: "",
@@ -209,7 +213,7 @@ function saveProjectLibrary() {
     localStorage.setItem(APP_META.projectLibraryKey, JSON.stringify(projectLibrary));
     return true;
   } catch {
-    noteSaved("Unable to save project copy: reduce logo file sizes");
+    noteSaved("Unable to save project copy: reduce image sizes or export the record for backup");
     return false;
   }
 }
@@ -295,11 +299,11 @@ function installDetailsFooterControls() {
 function updateActiveProject() {
   const project = activeProject();
   if (!project) {
-    return;
+    return true;
   }
   project.record = clone(record);
   project.updatedAt = new Date().toISOString();
-  saveProjectLibrary();
+  return saveProjectLibrary();
 }
 
 function node(tag, className, text) {
@@ -395,7 +399,28 @@ function syncContentSectionNumbers() {
   let runningNumber = 1;
   record.contentsSections.forEach((section) => {
     section.number = section.enabled === "yes" ? `${runningNumber++}.0` : "";
+    if (section.id === "6.0") {
+      section.title = proposalSectionTitle(record.cover.reportCode);
+    }
   });
+  syncEditorSections();
+}
+
+function syncEditorSections() {
+  editor.querySelectorAll("[data-editor-section]").forEach((details) => {
+    const section = record.contentsSections.find((item) => item.id === details.dataset.editorSection);
+    const summary = details.querySelector("summary");
+    if (!details.dataset.baseTitle) {
+      details.dataset.baseTitle = summary.textContent.replace(/^\d+\.0\s+/, "");
+    }
+    details.hidden = !section || section.enabled !== "yes";
+    if (details.hidden) details.open = false;
+    const title = section?.id === "6.0" && isAppealSubmission(record.cover.reportCode)
+      ? "Rayuan dan Cadangan sistem rawatan kumbahan projek"
+      : details.dataset.baseTitle;
+    summary.textContent = `${section?.number || ""} ${title}`.trim();
+  });
+  syncAppealFields();
 }
 
 function activeContentsSections() {
@@ -507,6 +532,12 @@ function renderPeTableEditor(bodyId, arrayName) {
     });
     premises.value = rowData.premisesId || "";
     premisesCell.append(premises);
+    const remarks = inputForRow(arrayName, index, {
+      key: "remarks",
+      label: "Remarks"
+    });
+    remarks.querySelector("input").placeholder = "e.g. Bilik Darjah";
+    premisesCell.append(remarks);
     row.append(premisesCell);
 
     const quantityCell = node("td");
@@ -519,9 +550,6 @@ function renderPeTableEditor(bodyId, arrayName) {
     quantity.value = rowData.quantity || "";
     quantityCell.append(quantity);
     row.append(quantityCell);
-
-    const rateCell = node("td", "readonly-cell", peRateLabel(rowData) || "-");
-    row.append(rateCell);
 
     const actionCell = node("td");
     actionCell.append(removeButton(arrayName, index));
@@ -593,17 +621,6 @@ function renderSelectedFormulas() {
   formulaSelection.append(item);
 }
 
-function syncIwkReferenceField() {
-  const input = iwkReferenceField.querySelector("input");
-  const disabled = record.cover.reportCode === "UR20A";
-  if (disabled) {
-    record.control.documentReference = "";
-    input.value = "";
-  }
-  input.disabled = disabled;
-  input.placeholder = disabled ? "Not applicable for UR20A" : "e.g. IWK/001";
-}
-
 function syncSiteFields() {
   const existingSystemField = document.querySelector("#existingSystemNarrativeField");
   existingSystemField.hidden = record.site.existingSystemStatus === "new";
@@ -620,7 +637,23 @@ function syncSiteFields() {
     !includeSiteSentence || record.site.introductionType !== "additional-block";
 }
 
+function syncAppealFields() {
+  const appeal = isAppealSubmission(record.cover.reportCode);
+  const section = record.contentsSections.find((item) => item.id === "6.0");
+  const prefix = (section?.number || "6.0").split(".")[0];
+  const field = document.querySelector("#appealNarrativeField");
+  field.querySelector("span").textContent = `${prefix}.1 Rayuan`;
+  field.hidden = !appeal;
+  field.querySelector("textarea").disabled = !appeal;
+  editor.querySelector('[data-figure-editor="6.1"]').hidden = !appeal;
+  document.querySelector("#proposalFieldLabel").textContent = appeal
+    ? `${prefix}.2 Cadangan sistem rawatan`
+    : "Cadangan sistem rawatan";
+}
+
 function populateFields() {
+  syncAppealFields();
+  renderFigureEditors();
   editor.querySelectorAll("[data-field]").forEach((input) => {
     input.value = getPath(record, input.dataset.field);
   });
@@ -636,7 +669,6 @@ function populateFields() {
   editor.querySelectorAll("[data-design-field]").forEach((input) => {
     input.value = record.design[input.dataset.designField] || "";
   });
-  syncIwkReferenceField();
   syncSiteFields();
   formulaChoice.value = record.hydraulic.formulaId || "";
   renderHistoryChoices();
@@ -658,10 +690,9 @@ function saveAndRender(message) {
   syncContentSectionNumbers();
   try {
     localStorage.setItem(APP_META.storageKey, JSON.stringify(record));
-    updateActiveProject();
-    noteSaved(message);
+    if (updateActiveProject()) noteSaved(message);
   } catch {
-    noteSaved("Unable to save: reduce logo file sizes");
+    noteSaved("Unable to save: reduce image sizes or export the record for backup");
   }
   renderReport();
 }
@@ -721,7 +752,7 @@ function renderCover() {
     displayValue("div", record.cover.reportTitle, "Tajuk laporan"),
     displayValue("div", record.cover.reportCode, "Kod laporan")
   );
-  if (record.cover.reportCode !== "UR20A" && filled(record.control.documentReference)) {
+  if (filled(record.control.documentReference)) {
     reportTitle.append(
       node(
         "div",
@@ -790,6 +821,18 @@ function renderContents() {
       node("span", "contents-page-number", "-")
     );
     list.append(item);
+    if (id === "6.0" && isAppealSubmission(record.cover.reportCode)) {
+      ["Rayuan", "Cadangan sistem rawatan"].forEach((title, index) => {
+        const subitem = node("li", "contents-item contents-subitem");
+        subitem.dataset.contentsTarget = `6.0-${index + 1}`;
+        subitem.append(
+          node("span", "contents-section-number", `${number.split(".")[0]}.${index + 1}`),
+          node("span", "contents-section-title", title),
+          node("span", "contents-page-number", "-")
+        );
+        list.append(subitem);
+      });
+    }
   });
   page.append(heading);
   page.append(list);
@@ -799,7 +842,7 @@ function renderContents() {
 function renderCriteria(body, config) {
   const section = createConfiguredSection(config, "3.0", "KRITERIA REKABENTUK");
   section.append(node("p", "", STANDARD_CRITERIA_BASIS));
-  activeRows(record.criteria, ["item", "value", "unit"])
+  [...FIXED_CRITERIA, ...activeRows(record.criteria, ["item", "value", "unit"])]
     .filter((criterion) => !/faktor aliran puncak/i.test(criterion.item))
     .forEach((criterion) => {
     const sentence = node("p", "criterion-sentence");
@@ -843,7 +886,10 @@ function appendPeRows(table, rows, blankText, subtotalLabel, subtotalValue) {
   } else {
     rows.forEach((entry) => {
       const row = node("tr");
-      reportCell(row, entry.premises, "Premis");
+      const premisesCell = reportCell(row, entry.premises, "Premis");
+      if (filled(entry.remarks)) {
+        premisesCell.append(node("span", "pe-remarks", entry.remarks));
+      }
       reportCell(row, entry.quantity);
       reportCell(row, peRateLabel(entry));
       reportCell(row, entry.subtotal === null ? "" : formatAmount(entry.subtotal), "PE");
@@ -1151,8 +1197,8 @@ function renderSiteIntroductionSentence(parent) {
 
 function renderIntroduction(body, config) {
   const introduction = createConfiguredSection(config, "1.0", "PENGENALAN");
-  const projectTitle = record.cover.projectTitle.trim() || "[Project Title]";
-  const client = record.cover.client.trim() || "[Client / tetuan]";
+  const projectTitle = record.cover.projectTitle.trim() || "[Tajuk Projek]";
+  const client = record.cover.client.trim() || "[Nama Tetuan]";
   const paragraph = node("p");
   paragraph.append(
     "Cawangan Kejuruteraan Awam Dan Struktur Ibu Pejabat JKR Malaysia telah dilantik sebagai pereka bentuk secara konvensional dalaman bagi mereka bentuk sistem pembetungan bagi projek ",
@@ -1196,9 +1242,23 @@ function renderExistingSystem(body, config) {
 }
 
 function renderProposal(body, config) {
-  const proposal = createConfiguredSection(config, "6.0", "CADANGAN SISTEM RAWATAN KUMBAHAN PROJEK");
+  let proposal = createConfiguredSection(config, "6.0", "CADANGAN SISTEM RAWATAN KUMBAHAN PROJEK");
+  if (isAppealSubmission(record.cover.reportCode)) {
+    const prefix = (config.number || "6.0").split(".")[0];
+    const appeal = node("h3", "", `${prefix}.1 Rayuan`);
+    appeal.dataset.reportSectionId = "6.0-1";
+    proposal.append(appeal);
+    paragraphValue(proposal, record.narrative.appeal, "Masukkan rayuan teknikal dan justifikasi.");
+    body.append(proposal);
+    renderFigures(body, { id: "6.1" });
+    proposal = node("section", "report-section");
+    const proposed = node("h3", "", `${prefix}.2 Cadangan sistem rawatan`);
+    proposed.dataset.reportSectionId = "6.0-2";
+    proposal.append(proposed);
+  }
   paragraphValue(proposal, record.narrative.proposal, "Masukkan cadangan sistem rawatan.");
   body.append(proposal);
+  renderFigures(body, { id: "6.0" });
 }
 
 function renderAdditionalSection(body, config) {
@@ -1231,6 +1291,7 @@ function renderBody() {
       } else {
         renderAdditionalSection(body, config);
       }
+      if (config.id !== "6.0") renderFigures(body, config);
     });
   return body;
 }
@@ -1416,7 +1477,9 @@ function waitForAnimationFrame() {
 let paginationReady = Promise.resolve();
 
 function scheduleBodyPagination() {
-  paginationReady = waitForAnimationFrame()
+  const imagesReady = Promise.all(Array.from(reportDocument.querySelectorAll("img"))
+    .map((image) => image.decode().catch(() => {})));
+  paginationReady = imagesReady.then(waitForAnimationFrame)
     .then(waitForAnimationFrame)
     .then(() => {
       paginateRenderedBody();
@@ -1435,12 +1498,135 @@ function renderReport() {
   return scheduleBodyPagination();
 }
 
+function figureSectionLabel(id) {
+  const sectionId = id === "6.1" ? "6.0" : id;
+  const number = record.contentsSections.find((section) => section.id === sectionId)?.number || sectionId;
+  const prefix = number.split(".")[0];
+  if (id === "6.1") return `${prefix}.1`;
+  return id === "6.0" && isAppealSubmission(record.cover.reportCode) ? `${prefix}.2` : number;
+}
+
+function renderFigureEditors() {
+  editor.querySelectorAll("[data-figure-editor]").forEach((container) => {
+    const id = container.dataset.figureEditor;
+    const labelId = figureSectionLabel(id);
+    const heading = ["6.0", "6.1"].includes(id) && isAppealSubmission(record.cover.reportCode)
+      ? `Gambar rajah ${labelId}` : "Gambar rajah";
+    container.replaceChildren(node("h3", "editor-subtitle", heading));
+    record.figures[id].forEach((figure, index) => {
+      const card = node("section", "repeat-card");
+      card.append(node("strong", "", figureLabel(labelId, index, record.figures[id].length)));
+      const image = node("img", "figure-thumbnail");
+      image.src = figure.image;
+      image.alt = figure.title || "Gambar rajah";
+      if (figure.image) card.append(image);
+      const sizeLabel = node("label");
+      const sizeText = node("span", "", `Saiz gambar: ${figure.width}%`);
+      const size = document.createElement("input");
+      size.type = "range";
+      size.min = "20";
+      size.max = "100";
+      size.step = "1";
+      size.value = String(figure.width);
+      size.dataset.figureSection = id;
+      size.dataset.figureIndex = String(index);
+      size.dataset.figureKey = "width";
+      size.addEventListener("input", () => {
+        sizeText.textContent = `Saiz gambar: ${size.value}%`;
+      });
+      sizeLabel.append(sizeText, size);
+      card.append(sizeLabel);
+      for (const [key, label] of [["title", "Tajuk gambar"], ["description", "Penerangan gambar rajah"]]) {
+        const wrapper = node("label", "", label);
+        const input = document.createElement(key === "description" ? "textarea" : "input");
+        input.value = figure[key];
+        input.dataset.figureSection = id;
+        input.dataset.figureIndex = String(index);
+        input.dataset.figureKey = key;
+        if (key === "description") input.rows = 3;
+        wrapper.append(input);
+        card.append(wrapper);
+      }
+      const remove = node("button", "row-remove", "Buang gambar");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        record.figures[id].splice(index, 1);
+        renderFigureEditors();
+        saveAndRender();
+      });
+      card.append(remove);
+      container.append(card);
+    });
+    const label = node("label", "", "Tambah gambar (JPG / PNG)");
+    const upload = document.createElement("input");
+    upload.type = "file";
+    upload.accept = "image/jpeg,image/png,.jpg,.jpeg,.png";
+    upload.multiple = true;
+    upload.addEventListener("change", async () => {
+      const currentRecord = record;
+      upload.disabled = true;
+      try {
+        const figures = await Promise.all(Array.from(upload.files).map(async (file) => {
+          if (!["image/jpeg", "image/png"].includes(file.type)) {
+            throw new Error("Sila pilih gambar JPG atau PNG sahaja.");
+          }
+          const image = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error("Gambar tidak dapat dibaca."));
+            reader.readAsDataURL(file);
+          });
+          const probe = new Image();
+          probe.src = image;
+          await probe.decode();
+          return { image, width: 100, title: "", description: "" };
+        }));
+        if (record !== currentRecord) return;
+        record.figures[id].push(...figures);
+        renderFigureEditors();
+        saveAndRender("Gambar ditambah");
+      } catch (error) {
+        window.alert(error.message || "Gambar tidak dapat dimuat naik.");
+      } finally {
+        upload.disabled = false;
+        upload.value = "";
+      }
+    });
+    label.append(upload);
+    container.append(label);
+  });
+}
+
+function renderFigures(body, config) {
+  const labelId = figureSectionLabel(config.id);
+  const figures = (record.figures[config.id] || []).filter((figure) => figure.image);
+  figures.forEach((figure, index) => {
+    const block = node("figure", "report-figure");
+    const image = node("img");
+    image.src = figure.image;
+    image.alt = figure.title || figureLabel(labelId, index, figures.length);
+    image.style.width = `${figure.width}%`;
+    block.append(image, node("figcaption", "", `${figureLabel(labelId, index, figures.length)} : ${figure.title}`));
+    body.append(block);
+    if (filled(figure.description)) {
+      const description = node("div", "report-section figure-description");
+      paragraphValue(description, figure.description, "");
+      body.append(description);
+    }
+  });
+}
+
 editor.addEventListener("input", (event) => {
   const target = event.target;
-  if (target.dataset.field) {
+  if (target.dataset.figureSection) {
+    record.figures[target.dataset.figureSection][Number(target.dataset.figureIndex)][target.dataset.figureKey] =
+      target.dataset.figureKey === "width" ? Number(target.value) : target.value;
+  } else if (target.dataset.field) {
     setPath(record, target.dataset.field, target.value);
     if (target.dataset.field === "cover.reportCode") {
-      syncIwkReferenceField();
+      syncAppealFields();
+      renderFigureEditors();
+      renderContentsSectionsEditor();
     }
   } else if (target.dataset.simpleField) {
     record[target.dataset.simpleField] = target.value;
@@ -1470,6 +1656,7 @@ editor.addEventListener("input", (event) => {
     if (target.dataset.key === "enabled") {
       syncContentSectionNumbers();
       renderContentsSectionsEditor();
+      renderFigureEditors();
     }
   } else {
     return;
@@ -1593,7 +1780,7 @@ document.querySelector("#saveProjectCopy").addEventListener("click", () => {
     projectCopyName.value.trim() || record.cover.projectTitle.trim()
   );
   if (!name) {
-    window.alert("Insert a project copy name or Project title before saving a project copy.");
+    window.alert("Insert a project copy name or Tajuk Projek before saving a project copy.");
     return;
   }
   const project = {
@@ -1621,24 +1808,6 @@ document.querySelector("#openProjectCopy").addEventListener("click", () => {
   record = normaliseRecord(clone(project.record));
   populateFields();
   saveAndRender("Saved project opened");
-});
-
-document.querySelector("#deleteProjectCopy").addEventListener("click", () => {
-  const project = projectLibrary.find((item) => item.id === savedProjectCopies.value);
-  if (!project) {
-    window.alert("Select a saved project copy to delete.");
-    return;
-  }
-  if (!window.confirm(`Delete the saved project copy "${project.name}" from this browser profile?`)) {
-    return;
-  }
-  projectLibrary = projectLibrary.filter((item) => item.id !== project.id);
-  if (activeProjectId === project.id) {
-    setActiveProjectId("");
-  }
-  saveProjectLibrary();
-  renderProjectLibrary();
-  noteSaved("Saved project copy deleted");
 });
 
 document.querySelector("#exportRecord").addEventListener("click", () => {
@@ -1700,6 +1869,40 @@ window.addEventListener("resize", () => {
 });
 
 installPasswordGate();
+document.querySelectorAll(".editor details").forEach((details) => {
+  details.name = "report-settings";
+  details.addEventListener("toggle", () => {
+    if (details.open) {
+      document.querySelectorAll(".editor details[open]").forEach((other) => {
+        if (other !== details) {
+          other.open = false;
+        }
+      });
+    }
+  });
+});
 installDetailsFooterControls();
 populateFields();
 renderReport();
+
+editor.querySelectorAll("details").forEach((details) => {
+  details.addEventListener("toggle", async () => {
+    if (!details.open) {
+      return;
+    }
+    await paginationReady;
+    const selector = details.dataset.previewTarget || `[data-report-section-id="${details.dataset.editorSection}"]`;
+    const target = reportDocument.querySelector(selector);
+    if (!details.open || details.hidden || !target) {
+      return;
+    }
+    const heading = details.querySelector("summary");
+    const offset = window.matchMedia("(min-width: 1161px)").matches
+      ? heading.getBoundingClientRect().top
+      : 15;
+    window.scrollBy({
+      top: target.getBoundingClientRect().top - offset,
+      behavior: "smooth"
+    });
+  });
+});

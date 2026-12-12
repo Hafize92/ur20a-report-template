@@ -1,25 +1,74 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import "../src/report-model.js";
 
 const {
   APP_META,
+  FIXED_CRITERIA,
   HYDRAULIC_FORMULAS,
   PE_PREMISES_OPTIONS,
   REPORT_CODE_OPTIONS,
   calculatePreliminaryDesign,
   createBlankRecord,
+  figureLabel,
+  isAppealSubmission,
+  proposalSectionTitle,
   normaliseRecord,
   requiredFieldsMissing,
   safeFileStem,
   summarisePe
 } = globalThis.SwaReportModel;
 
+test("figure records retain uploaded images and text across JSON round trips", () => {
+  const record = createBlankRecord();
+  for (const id of ["1.0", "5.0", "6.0", "6.1"]) {
+    record.figures[id].push({ image: "data:image/png;base64,aGVsbG8=", width: 65, title: "Pelan tapak", description: "Penerangan tapak." });
+  }
+  const restored = normaliseRecord(JSON.parse(JSON.stringify(record)));
+  assert.deepEqual(restored.figures, record.figures);
+  assert.deepEqual(normaliseRecord({}).figures, { "1.0": [], "5.0": [], "6.0": [], "6.1": [] });
+  assert.equal(normaliseRecord({ figures: { "1.0": [{ image: "https://example.com/image.png" }] } }).figures["1.0"][0].image, "");
+});
+
+test("figure labels adapt to single and multiple images for each supported section", () => {
+  for (const id of ["1.0", "5.0", "6.0"]) {
+    const number = id.split(".")[0];
+    assert.equal(figureLabel(id, 0, 1), `Rajah ${number}`);
+    assert.equal(figureLabel(id, 0, 2), `Rajah ${number}.1`);
+    assert.equal(figureLabel(id, 1, 2), `Rajah ${number}.2`);
+  }
+});
+
+test("imported figure widths default for old records and stay within slider bounds", () => {
+  const restored = normaliseRecord({ figures: { "1.0": [
+    {}, { width: "invalid" }, { width: 5 }, { width: 150 }, { width: "55" }
+  ] } });
+  assert.deepEqual(restored.figures["1.0"].map((figure) => figure.width), [100, 100, 20, 100, 55]);
+});
+
+test("appeal and proposal figures remain independent with subsection numbering", () => {
+  const legacy = normaliseRecord({ figures: { "6.0": [
+    { image: "data:image/png;base64,aGVsbG8=", title: "Cadangan asal" }
+  ] } });
+  assert.equal(legacy.figures["6.0"][0].title, "Cadangan asal");
+  assert.deepEqual(legacy.figures["6.1"], []);
+  legacy.figures["6.1"].push({ image: "data:image/png;base64,aGVsbG8=", title: "Rayuan" });
+  legacy.cover.reportCode = "UR20A";
+  const restored = normaliseRecord(JSON.parse(JSON.stringify(legacy)));
+  assert.equal(restored.figures["6.1"][0].title, "Rayuan");
+  assert.equal(restored.figures["6.0"][0].title, "Cadangan asal");
+  assert.equal(figureLabel("6.1", 0, 1), "Rajah 6.1");
+  assert.equal(figureLabel("6.2", 0, 1), "Rajah 6.2");
+  assert.equal(figureLabel("6.1", 1, 2), "Rajah 6.1.2");
+  assert.equal(figureLabel("6.2", 0, 2), "Rajah 6.2.1");
+});
+
 test("a blank template retains formal UR20A report defaults", () => {
   const record = createBlankRecord();
   assert.equal(record.cover.reportCode, "UR20A");
-  assert.equal(record.criteria.length, 5);
+  assert.equal(record.criteria.length, 2);
   assert.equal(record.appendices.length, 3);
   assert.equal(record.site.existingSystemStatus, "existing");
   assert.equal(record.site.introductionType, "new-school");
@@ -27,9 +76,9 @@ test("a blank template retains formal UR20A report defaults", () => {
   assert.equal(record.narrative.introductionAdditional, "");
   assert.equal(record.design.peakFactorCoefficient, "3.4");
   assert.equal(record.cover.certifierName, "Ir. Dr. ZURAIDA BINTI ZAINI RIJAL");
-  assert.equal(record.criteria[0].value, "210");
-  assert.equal(record.criteria[1].value, "0.8");
-  assert.equal(record.criteria[2].value, "4.0");
+  assert.equal(FIXED_CRITERIA[0].value, "210");
+  assert.equal(FIXED_CRITERIA[1].value, "0.8");
+  assert.equal(FIXED_CRITERIA[2].value, "4.0");
   assert.equal("revision" in record.control, false);
   assert.equal("status" in record.control, false);
   assert.equal(record.contentsSections.length, 9);
@@ -37,7 +86,7 @@ test("a blank template retains formal UR20A report defaults", () => {
   assert.equal(record.contentsSections.find((section) => section.id === "6.0").enabled, "yes");
   assert.equal(record.hydraulic.formulaId, "");
   assert.equal(APP_META.appName, "IWK Report Template");
-  assert.equal(APP_META.credit, "Hafize | Version 1.0.11");
+  assert.equal(APP_META.credit, "Hafize | Version 1.0.24");
   assert.equal(APP_META.authKey, "ur20a-report-template-auth-v1");
   assert.equal(record.peRows[0].premisesId, "");
   assert.equal(record.peRows[0].unit, "");
@@ -63,6 +112,8 @@ test("a blank template retains formal UR20A report defaults", () => {
     "100m2 gross area"
   );
   assert.deepEqual(REPORT_CODE_OPTIONS, [
+    "Rayuan Teknikal IWK",
+    "Rayuan Teknikal SPAN",
     "UR20A",
     "SWA-P",
     "SWA-D",
@@ -84,6 +135,15 @@ test("missing standard report sections are restored while additional content is 
   assert.equal(record.contentsSections.find((section) => section.id === "6.0").enabled, "yes");
   assert.equal(record.contentsSections.find((section) => section.id === "custom-10").content, "Nota");
   assert.equal(record.contentsSections.find((section) => section.id === "custom-10").number, "10.0");
+});
+
+test("legacy fixed criteria are removed without losing custom criteria", () => {
+  const record = normaliseRecord({ criteria: [
+    ...FIXED_CRITERIA.map((criterion) => ({ ...criterion, value: "999" })),
+    { item: "Jenis paip", value: "VC", unit: "" }
+  ] });
+  assert.deepEqual(record.criteria, [{ item: "Jenis paip", value: "VC", unit: "" }]);
+  assert.deepEqual(FIXED_CRITERIA.map((criterion) => criterion.value), ["210", "0.8", "4.0"]);
 });
 
 test("contents sections are renumbered automatically after exclusions", () => {
@@ -114,6 +174,20 @@ test("PE summary combines automatic line products with a rounding adjustment", (
   assert.equal(result.rows[0].premises, "Schools / Educational Institutions - Day School / Institutions");
   assert.equal(result.rows[0].unit, "student");
   assert.equal(result.total, 80);
+});
+
+test("PE remarks survive JSON round trips without changing calculations", () => {
+  const record = createBlankRecord();
+  record.peRows = [{ premisesId: "school-day-student", quantity: "100", remarks: "Bilik Darjah" }];
+  record.existingPeEnabled = "yes";
+  record.existingPeRows = [{ premisesId: "school-day-student", quantity: "50", remarks: "Blok lama" }];
+  const restored = normaliseRecord(JSON.parse(JSON.stringify(record)));
+  const summary = summarisePe(restored);
+  assert.equal(summary.rows[0].remarks, "Bilik Darjah");
+  assert.equal(summary.rows[0].subtotal, 20);
+  assert.equal(summary.existingRows[0].remarks, "Blok lama");
+  assert.equal(summary.existingRows[0].subtotal, 10);
+  assert.equal(normaliseRecord({ peRows: [{ premisesId: "school-day-student" }] }).peRows[0].remarks, "");
 });
 
 test("existing PE is calculated but only included in total when selected", () => {
@@ -215,9 +289,9 @@ test("import normalisation preserves expected fields and drops unrelated values"
   assert.equal(imported.design.peakFactorCoefficient, "3.4");
 });
 
-test("UR20A disables IWK reference while other controlled report codes preserve it", () => {
+test("UR20A and other submission stages preserve IWK references", () => {
   const ur20a = normaliseRecord({
-    control: { documentReference: "IWK/SHOULD-CLEAR" },
+    control: { documentReference: "IWK/UR20A/01" },
     cover: { reportCode: "UR20A" }
   });
   const pdc = normaliseRecord({
@@ -225,9 +299,68 @@ test("UR20A disables IWK reference while other controlled report codes preserve 
     cover: { reportCode: "PDC1 Pelan Perancangan" }
   });
 
-  assert.equal(ur20a.control.documentReference, "");
+  assert.equal(ur20a.control.documentReference, "IWK/UR20A/01");
   assert.equal(pdc.control.documentReference, "IWK/PDC/01");
   assert.equal(pdc.control.submissionNumber, "2");
+});
+
+test("legacy Rayuan records migrate to IWK and use the fixed report title", () => {
+  const record = normaliseRecord({
+    cover: { reportCode: "Rayuan", reportTitle: "Custom legacy title" },
+    control: { documentReference: "IWK/RAYUAN/01" }
+  });
+  assert.equal(record.cover.reportCode, "Rayuan Teknikal IWK");
+  assert.equal(record.cover.reportTitle, "LAPORAN KEJURUTERAAN SISTEM PEMBETUNGAN");
+  assert.equal(record.control.documentReference, "IWK/RAYUAN/01");
+});
+
+test("both technical appeal stages require appeal text only when section 6 is included", () => {
+  for (const code of ["Rayuan Teknikal IWK", "Rayuan Teknikal SPAN"]) {
+    const record = normaliseRecord({ cover: { reportCode: code } });
+    assert.equal(record.cover.reportCode, code);
+    assert.equal(isAppealSubmission(code), true);
+    assert.equal(proposalSectionTitle(code), "RAYUAN DAN CADANGAN SISTEM RAWATAN KUMBAHAN PROJEK");
+    assert.ok(requiredFieldsMissing(record).includes("Rayuan"));
+    record.narrative.appeal = "Justifikasi rayuan";
+    assert.equal(normaliseRecord(JSON.parse(JSON.stringify(record))).narrative.appeal, "Justifikasi rayuan");
+    assert.equal(requiredFieldsMissing(record).includes("Rayuan"), false);
+    record.narrative.appeal = "";
+    record.contentsSections.find((section) => section.id === "6.0").enabled = "no";
+    assert.equal(requiredFieldsMissing(record).includes("Rayuan"), false);
+  }
+  assert.equal(isAppealSubmission("UR20A"), false);
+  assert.equal(proposalSectionTitle("UR20A"), "CADANGAN SISTEM RAWATAN KUMBAHAN PROJEK");
+  assert.equal(requiredFieldsMissing(createBlankRecord()).includes("Rayuan"), false);
+});
+
+test("excluded editor panels close and renumber, then restore without losing narrative", async () => {
+  const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  const record = createBlankRecord();
+  record.cover.reportCode = "Rayuan Teknikal IWK";
+  record.narrative.introductionAdditional = "Existing introduction";
+  const panels = record.contentsSections.map((section) => {
+    const summary = { textContent: `${section.number} ${section.title}` };
+    return { dataset: { editorSection: section.id }, open: true, hidden: false,
+      querySelector: () => summary };
+  });
+  const context = { record, editor: { querySelectorAll: () => panels },
+    isAppealSubmission, proposalSectionTitle, syncAppealFields: () => {} };
+  const syncCode = app.slice(app.indexOf("function syncContentSectionNumbers()"), app.indexOf("function activeContentsSections()"));
+  const figureCode = app.slice(app.indexOf("function figureSectionLabel(id)"), app.indexOf("function renderFigureEditors()"));
+  record.contentsSections[0].enabled = "no";
+  runInNewContext(`${syncCode}\n${figureCode}\nsyncContentSectionNumbers();`, context);
+  assert.equal(panels[0].hidden, true);
+  assert.equal(panels[0].open, false);
+  assert.match(panels[1].querySelector().textContent, /^1\.0 /);
+  assert.match(panels[5].querySelector().textContent, /^5\.0 Rayuan/);
+  assert.equal(runInNewContext('figureSectionLabel("6.1")', context), "5.1");
+  assert.equal(runInNewContext('figureSectionLabel("6.0")', context), "5.2");
+  record.contentsSections[0].enabled = "yes";
+  runInNewContext("syncContentSectionNumbers();", context);
+  assert.equal(panels[0].hidden, false);
+  assert.match(panels[1].querySelector().textContent, /^2\.0 /);
+  assert.equal(record.narrative.introductionAdditional, "Existing introduction");
+  assert.equal(runInNewContext('figureSectionLabel("6.0")', context), "6.2");
 });
 
 test("export filenames preserve project-copy wording while removing invalid Windows characters", () => {
@@ -264,7 +397,7 @@ test("template credit is labelled screen-only and suppressed in print styling", 
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   const printCss = css.slice(css.indexOf("@media print"));
 
-  assert.match(html, /Hafize \| Version 1\.0\.11/);
+  assert.match(html, /Hafize \| Version 1\.0\.24/);
   assert.match(html, /template-credit screen-only/);
   assert.equal(
     html.includes("is visible in the template interface only and will not be printed in the PDF"),
@@ -284,11 +417,11 @@ test("print layout protects headings and paragraphs from orphaned page breaks", 
 
 test("browser scripts remain compatible with static web hosting under a nested route", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.11"></script>');
-  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.11"></script>');
+  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.24"></script>');
+  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.24"></script>');
 
   assert.equal(html.includes('type="module"'), false);
-  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.11">/);
+  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.24">/);
   assert.ok(modelPosition >= 0);
   assert.ok(appPosition > modelPosition);
 });
@@ -385,7 +518,8 @@ test("revised form provides project-copy storage and hydraulic controls", async 
   assert.equal(html.includes("data-clear-logo"), false);
   assert.ok(pemilikLogo.length > 1000);
   assert.ok(jkrLogo.length > 1000);
-  assert.match(html, /Saved project copies in this browser/);
+  assert.match(html, /<summary>New Project<\/summary>/);
+  assert.match(html, /<summary>Open Saved Project<\/summary>/);
   assert.match(html, /Multiple users can use the same web link/);
   assert.equal(html.includes("Inputs autosave only on this PC"), false);
   assert.match(html, /id="saveProjectCopy"/);
@@ -416,7 +550,7 @@ test("revised form provides project-copy storage and hydraulic controls", async 
   assert.match(app, /projectOwner:\s*"\.\/assets\/pemilik\.png"/);
   assert.match(app, /projectManager:\s*"\.\/assets\/jkr\.png"/);
   assert.match(app, /designTeam:\s*"\.\/assets\/jkr\.png"/);
-  assert.equal(app.includes("FileReader"), false);
+  assert.equal(app.includes("FileReader"), true);
   assert.equal(app.includes("storeLogo"), false);
   assert.match(app, /syncContentSectionNumbers/);
   assert.match(app, /contentSectionNumberField/);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-15
+
+- Continue long narrative blocks across pages and start the following block on a new page.
+- Align contents page numbers and indent bold subsections with consistent font sizes.
+- Add selected-text bold, italic and underline controls using portable text markers in saved records.
+
 ## 1.0.28 - 2026-12-13
 
 - Removed the editor's nested height-limited scroll area so long PE forms and subsequent settings are reachable with normal page scrolling.

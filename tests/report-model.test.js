@@ -88,7 +88,7 @@ test("a blank template retains formal UR20A report defaults", () => {
   assert.equal(record.contentsSections.find((section) => section.id === "6.0").enabled, "yes");
   assert.equal(record.hydraulic.formulaId, "");
   assert.equal(APP_META.appName, "IWK Report Template");
-  assert.equal(APP_META.credit, "Hafize | Version 1.0.28");
+  assert.equal(APP_META.credit, "Hafize | Version 1.1.0");
   assert.equal(APP_META.authKey, "ur20a-report-template-auth-v1");
   assert.equal(record.peRows[0].premisesId, "");
   assert.equal(record.peRows[0].unit, "");
@@ -449,7 +449,7 @@ test("template credit is labelled screen-only and suppressed in print styling", 
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   const printCss = css.slice(css.indexOf("@media print"));
 
-  assert.match(html, /Hafize \| Version 1\.0\.28/);
+  assert.match(html, /Hafize \| Version 1\.1\.0/);
   assert.match(html, /template-credit screen-only/);
   assert.equal(
     html.includes("is visible in the template interface only and will not be printed in the PDF"),
@@ -469,11 +469,11 @@ test("print layout protects headings and paragraphs from orphaned page breaks", 
 
 test("browser scripts remain compatible with static web hosting under a nested route", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.0.28"></script>');
-  const appPosition = html.indexOf('<script src="./src/app.js?v=1.0.28"></script>');
+  const modelPosition = html.indexOf('<script src="./src/report-model.js?v=1.1.0"></script>');
+  const appPosition = html.indexOf('<script src="./src/app.js?v=1.1.0"></script>');
 
   assert.equal(html.includes('type="module"'), false);
-  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.0\.28">/);
+  assert.match(html, /<link rel="stylesheet" href="\.\/src\/styles\.css\?v=1\.1\.0">/);
   assert.ok(modelPosition >= 0);
   assert.ok(appPosition > modelPosition);
 });

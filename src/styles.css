@@ -762,6 +762,22 @@ select:focus {
   white-space: pre-line;
 }
 
+.text-format-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.text-format-toolbar button {
+  padding: 4px 10px;
+  font: inherit;
+}
+
+.text-format-toolbar button:first-child { font-weight: 700; }
+.text-format-toolbar button:nth-child(2) { font-style: italic; }
+.text-format-toolbar button:nth-child(3) { text-decoration: underline; }
+
 .contents-page h2 {
   margin: 10mm 0 11mm;
   color: #000;
@@ -788,7 +804,7 @@ select:focus {
   margin-bottom: 2.5mm;
   padding-bottom: 1.6mm;
   border-bottom: 1px solid #000;
-  font-size: 9pt;
+  font-size: 10.5pt;
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -799,19 +815,16 @@ select:focus {
   font-weight: 700;
 }
 
+.contents-list-heading > :last-child,
 .contents-page-number {
   text-align: right;
 }
 
 .contents-list .contents-subitem {
-  padding-top: 1mm;
-  padding-bottom: 1mm;
-  font-size: 9.5pt;
-  font-weight: normal;
-}
-
-.contents-subitem .contents-section-title {
-  padding-left: 4mm;
+  padding: 1mm 0 1mm 19mm;
+  grid-template-columns: 12mm minmax(0, 1fr) 16mm;
+  font-size: 10.5pt;
+  font-weight: 700;
 }
 
 #appealNarrativeField[hidden] {

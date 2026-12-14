@@ -345,6 +345,61 @@ function certifierRegistrationText() {
     : `${REGISTRATION_PREFIX} ${registration}`;
 }
 
+function installFormatToolbars() {
+  document.querySelectorAll('textarea[data-field^="narrative."], textarea[data-content-section][data-key="content"]').forEach((input) => {
+    if (input.previousElementSibling?.classList.contains("text-format-toolbar")) return;
+    const toolbar = node("div", "text-format-toolbar");
+    toolbar.setAttribute("role", "group");
+    toolbar.setAttribute("aria-label", "Format teks terpilih");
+    [["b", "B", "Bold"], ["i", "I", "Italic"], ["u", "U", "Garis bawah"]].forEach(([tag, label, title]) => {
+      const button = node("button", "", label);
+      button.type = "button";
+      button.title = title;
+      button.setAttribute("aria-label", title);
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => {
+        if (input.disabled) return;
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        if (start === end) { input.focus(); return; }
+        const selected = input.value.slice(start, end);
+        const replacement = selected.split(/(\n\s*\n)/).map((part, index) =>
+          index % 2 || !part ? part : `[${tag}]${part}[/${tag}]`
+        ).join("");
+        input.setRangeText(replacement, start, end, "select");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      });
+      toolbar.append(button);
+    });
+    toolbar.append(node("small", "", "Pilih teks, kemudian B / I / U. Penanda format dipaparkan dalam editor sahaja."));
+    input.before(toolbar);
+  });
+}
+
+new MutationObserver(installFormatToolbars).observe(document.body, { childList: true, subtree: true });
+installFormatToolbars();
+
+function formattedText(tag, value) {
+  const element = node(tag);
+  const stack = [element];
+  const tags = { b: "strong", i: "em", u: "u" };
+  value.split(/(\[\/?[biu]\])/g).forEach((part) => {
+    const open = part.match(/^\[([biu])\]$/);
+    const close = part.match(/^\[\/([biu])\]$/);
+    if (open) {
+      const span = node(tags[open[1]]);
+      stack.at(-1).append(span);
+      stack.push(span);
+    } else if (close && stack.length > 1 && stack.at(-1).tagName.toLowerCase() === tags[close[1]]) {
+      stack.pop();
+    } else {
+      stack.at(-1).append(document.createTextNode(part));
+    }
+  });
+  return element;
+}
+
 function paragraphValue(parent, value, placeholder) {
   if (!filled(value)) {
     parent.append(displayValue("p", value, placeholder));
@@ -353,7 +408,9 @@ function paragraphValue(parent, value, placeholder) {
   const lines = value.split(/\r?\n/);
   const hasRomanList = lines.some((line) => /^\s*[ivxlcdm]+[.)]\s+/i.test(line));
   if (!hasRomanList) {
-    parent.append(node("p", "", value));
+    const paragraph = formattedText("p", value);
+    paragraph.dataset.formattedSource = value;
+    parent.append(paragraph);
     return;
   }
 
@@ -365,12 +422,12 @@ function paragraphValue(parent, value, placeholder) {
         list = node("ol", "report-subtext-list");
         parent.append(list);
       }
-      list.append(node("li", "", listItem[1]));
+      list.append(formattedText("li", listItem[1]));
       return;
     }
     list = null;
     if (line.trim()) {
-      parent.append(node("p", "", line.trim()));
+      parent.append(formattedText("p", line.trim()));
     }
   });
 }
@@ -1495,20 +1552,58 @@ function paginateRenderedBody() {
   pages.push(currentPage);
   reportDocument.insertBefore(currentPage, draft);
 
+  const nextPage = () => {
+    currentPage = createBodyPage(pages.length + 1);
+    pages.push(currentPage);
+    reportDocument.insertBefore(currentPage, draft);
+  };
+  let startFresh = false;
+
   bodyBlocks.forEach((sourceBlock) => {
+    if (startFresh) {
+      nextPage();
+      startFresh = false;
+    }
     const block = sourceBlock.cloneNode(true);
     if (appendBlockToPage(currentPage, block)) {
       return;
     }
     pageContent(currentPage).removeChild(block);
-    if (!pageHasContent(currentPage)) {
-      pageContent(currentPage).append(block);
+    if (pageHasContent(currentPage)) nextPage();
+    if (appendBlockToPage(currentPage, block)) {
       return;
     }
-    currentPage = createBodyPage(pages.length + 1);
-    pages.push(currentPage);
-    reportDocument.insertBefore(currentPage, draft);
-    appendBlockToPage(currentPage, block);
+    block.remove();
+
+    // Narrative fields can contain many paragraphs inside one DOM paragraph.
+    const units = Array.from(block.children).flatMap((child) => {
+      if (child.tagName !== "P" || (child.children.length && !child.dataset.formattedSource)) return [child];
+      return (child.dataset.formattedSource || child.textContent).split(/\n\s*\n/).filter(Boolean).map((text) => {
+        const paragraph = formattedText("p", text);
+        paragraph.className = child.className;
+        return paragraph;
+      });
+    });
+    let fragment = block.cloneNode(false);
+    pageContent(currentPage).append(fragment);
+    for (let index = 0; index < units.length; index += 1) {
+      const group = [units[index]];
+      while (group.at(-1).matches("h2, h3") && index + 1 < units.length) {
+        group.push(units[++index]);
+      }
+      const hadContent = fragment.children.length > 0;
+      fragment.append(...group);
+      if (pageContent(currentPage).scrollHeight <= bodyPageContentLimit(currentPage) + 1) continue;
+      if (hadContent) {
+        group.forEach((child) => child.remove());
+        nextPage();
+        fragment = block.cloneNode(false);
+        fragment.removeAttribute("data-report-section-id");
+        pageContent(currentPage).append(fragment);
+        fragment.append(...group);
+      }
+    }
+    startFresh = true;
   });
 
   draft.remove();
